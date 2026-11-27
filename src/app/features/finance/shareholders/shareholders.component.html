@@ -55,6 +55,9 @@
         <div><div class="l">المستلم</div><div class="v">{{ sh.totalPaidEgp | egp:'plain' }} <small class="u">ج.م</small></div></div>
         <div><div class="l">متوسط السعر</div><div class="v">{{ sh.averageRate | rate:'plain' }} <small class="u">ج.م/ريال</small></div></div>
       </div>
+      <div class="founding" title="معلومة ثابتة — لا تُحسب من الدفعات">
+        🏗️ رسوم التأسيس (مساهمة تأسيس المزرعة): <b>{{ (sh.foundingContributionSar ?? 240000) | sar:'plain' }}</b> <small>ر.س</small>
+      </div>
 
       <div class="actions-row">
         <button class="btn btn-primary btn-sm" (click)="openContribution(sh)" *ngIf="auth.canWriteFinance()">➕ تسجيل مساهمة</button>
@@ -115,6 +118,10 @@
           <div class="kpi-sub">متوسط السعر {{ sh.averageRate | rate }}</div></div></div>
         <div class="kpi gold"><div><div class="kpi-label">الحصة من إجمالي المساهمات</div><div class="kpi-value">{{ sh.sharePct | pct }}</div>
           <div class="kpi-sub">نسبة الملكية {{ sh.ownershipPercentage | pct }}</div></div></div>
+      </div>
+      <div class="founding mb-2">
+        🏗️ رسوم التأسيس (مساهمة تأسيس المزرعة): <b>{{ (sh.foundingContributionSar ?? 240000) | sar:'plain' }}</b> <small>ر.س</small>
+        <span class="text-muted"> — معلومة ثابتة</span>
       </div>
 
       <div class="d-flex justify-between align-center mb-1">

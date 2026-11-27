@@ -31,6 +31,9 @@ import { AttachmentUploaderComponent } from '../../../shared/components/attachme
     .sh-figs .l { font-size:.68rem; color:var(--text-muted); }
     .sh-figs .v { font-size:.88rem; font-weight:800; font-variant-numeric:tabular-nums; }
     .sh-figs .v .u { font-size:.62rem; font-weight:600; color:var(--text-muted); }
+    .founding { margin-top:.55rem; padding:.4rem .65rem; border-radius:8px; font-size:.78rem; color:var(--text-secondary);
+      background:var(--overlay-1); border:1px dashed var(--border-light); }
+    .founding b { color:var(--text-primary); font-variant-numeric:tabular-nums; }
     .sh-egp { display:flex; justify-content:space-between; gap:.5rem; font-size:.75rem; color:var(--text-muted); }
     .sh-egp b { color:var(--text-secondary); font-variant-numeric:tabular-nums; }
     .rate-box { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.6rem .85rem; border-radius:8px;

@@ -1,0 +1,32 @@
+# CI — Tenida Farm web app (Angular): production build on every push / pull request.
+#
+# Deployment is NOT done here: the backend repo's Dockerfile.coolify clones this repo (branch main) and builds it into
+# the API image on Coolify (customer VPS). The old MonsterASP.NET deployment was removed on 2026-11-27.
+
+name: CI Web
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build (production)
+        run: npx ng build --configuration production

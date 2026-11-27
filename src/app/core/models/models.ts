@@ -256,6 +256,8 @@ export interface ShareholderPosition {
   averageRate?: number | null;
   contributionsWithoutSar: number;
   paidEgpByYear: YearAmount[];
+  /** Fixed info «رسوم التأسيس» = مبالغ مساهمة تأسيس المزرعة (SAR) — not tracked against payments. */
+  foundingContributionSar?: number;
 }
 
 export interface ShareholdersOverview {
@@ -266,6 +268,8 @@ export interface ShareholdersOverview {
   contributionsWithoutSar: number;
   years: number[];
   shareholders: ShareholderPosition[];
+  /** Fixed info «رسوم التأسيس» per partner (SAR). */
+  foundingContributionSar?: number;
 }
 
 export interface ShareholderInput {
