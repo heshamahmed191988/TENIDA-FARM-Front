@@ -57,6 +57,17 @@
           </select>
         </div>
         <div class="form-group">
+          <label>الدورة الزراعية</label>
+          <select class="form-control" [ngModel]="filters().cycle" (ngModelChange)="setFilter('cycle', $event)">
+            <option value="">كل الحركات</option>
+            <option [value]="CYCLE_NONE">عامة — بدون دورة</option>
+            <option [value]="CYCLE_ANY">مرتبطة بأي دورة</option>
+            <optgroup *ngFor="let g of cycleGroups()" [label]="g.crop">
+              <option *ngFor="let c of g.cycles" [value]="c.id">{{ c.cycleName }}{{ c.isCompleted ? ' (منتهية)' : '' }}</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group">
           <label>الطرف</label>
           <select class="form-control" [ngModel]="filters().party" (ngModelChange)="setFilter('party', $event)">
             <option value="">الكل</option>
@@ -131,7 +142,10 @@
               <td class="text-sm" style="white-space:nowrap">{{ t.transactionDate | arDate:'short' }}</td>
               <td><span class="badge" [class.badge-in]="t.type==='Income'" [class.badge-out]="t.type==='Expense'">{{ t.type==='Income' ? 'وارد' : 'منصرف' }}</span></td>
               <td class="text-sm">{{ t.itemName }}</td>
-              <td><span class="chip">{{ t.activityName }}</span></td>
+              <td>
+                <span class="chip">{{ t.activityName }}</span>
+                <div class="cell-sub" *ngIf="t.cropCycleName" [title]="'الدورة: ' + t.cropCycleName + ' — ' + t.cropName">🔄 {{ t.cropCycleName }}</div>
+              </td>
               <td style="min-width:200px">
                 <div class="fw-bold text-sm">{{ t.description }}</div>
                 <div class="cell-sub" *ngIf="t.documentNumber">مستند: {{ t.documentNumber }}</div>
@@ -153,12 +167,16 @@
               </td>
             </tr>
             <tr *ngIf="expanded() === t.id" class="detail-row">
-              <td [attr.colspan]="auth.canWriteFinance() ? 12 : 11" style="background:rgba(255,255,255,.02)">
+              <td [attr.colspan]="auth.canWriteFinance() ? 12 : 11" style="background:var(--overlay-1)">
                 <div class="grid-4 text-sm" style="gap:.5rem 1.5rem">
                   <div><span class="info-label">طريقة الدفع:</span> {{ t.paymentMethodName || 'غير محدد' }}</div>
                   <div><span class="info-label">رقم المستند:</span> {{ t.documentNumber || '—' }}</div>
                   <div><span class="info-label">أُضيفت بواسطة:</span> {{ t.createdBy || '—' }} • {{ t.createdAt | arDate }}</div>
                   <div><span class="info-label">آخر تعديل:</span> {{ t.updatedAt ? (t.updatedAt | arDate) : '—' }}</div>
+                  <div><span class="info-label">الدورة:</span>
+                    <ng-container *ngIf="t.cropCycleName; else generalMove">{{ t.cropCycleName }} <span class="text-muted">— {{ t.cropName }}</span></ng-container>
+                    <ng-template #generalMove><span class="text-muted">عامة (غير مرتبطة بدورة)</span></ng-template>
+                  </div>
                   <div *ngIf="t.itemCode === 'PartnerContribution'"><span class="info-label">المسدد بالريال:</span>
                     <b *ngIf="t.amountSar">{{ t.amountSar | sar }}</b><span *ngIf="t.amountSar" class="text-muted"> (سعر {{ t.amount / t.amountSar | rate:'plain' }})</span>
                     <span *ngIf="!t.amountSar" class="badge badge-danger">غير محدد — عدّل الحركة</span></div>

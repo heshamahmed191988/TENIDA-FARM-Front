@@ -49,13 +49,29 @@
           </div>
         </div>
 
+        <div class="form-group" *ngIf="cycleAllowed()">
+          <label>الدورة الزراعية <span class="text-muted text-sm">(اختياري)</span></label>
+          <select class="form-control" formControlName="cropCycleId">
+            <option value="">— عامة (لا تخص دورة محددة) —</option>
+            <optgroup *ngFor="let g of cycleGroups()" [label]="g.crop">
+              <option *ngFor="let c of g.cycles" [value]="c.id">{{ c.cycleName }}{{ c.isCompleted ? ' (منتهية)' : '' }}</option>
+            </optgroup>
+          </select>
+          <span class="field-hint" *ngIf="!form.value.cropCycleId">
+            اتركها «عامة» للمصروفات والإيرادات العامة للمزرعة. اختر دورة لتُحسب الحركة في نتائج هذه الدورة.
+          </span>
+          <span class="field-hint" *ngIf="form.value.cropCycleId">
+            ستظهر الحركة في إيرادات وتكاليف هذه الدورة بصفحة المحصول.
+          </span>
+        </div>
+
         <div class="form-group">
           <label>البيان <span class="req">*</span></label>
           <input type="text" class="form-control" formControlName="description" placeholder="وصف الحركة — مثال: جاز للجرار" [class.invalid]="invalid('description')">
         </div>
 
         <div class="info-banner gold mb-2" *ngIf="partyMode()==='shareholder'">
-          💱 مساهمة الشريك: المبلغ أعلاه بالجنيه يدخل رصيد الخزينة، والمبلغ بالريال يُخصم من أقساط المساهم.
+          💱 مساهمة الشريك: المبلغ أعلاه بالجنيه يدخل رصيد الخزينة، والمبلغ بالريال يُضاف إلى مساهمات الشريك.
         </div>
         <div class="grid-2" *ngIf="partyMode()==='shareholder'">
           <div class="form-group">

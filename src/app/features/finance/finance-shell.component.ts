@@ -46,9 +46,9 @@ import { FINANCE_SECTIONS } from './finance-sections';
     .fs-balance { display:flex; flex-direction:column; align-items:flex-end; padding:.65rem 1.1rem; border-radius:12px;
       background:rgba(76,175,80,.08); border:1px solid rgba(76,175,80,.3); }
     .fs-balance .lbl { font-size:.72rem; color:var(--text-muted); }
-    .fs-balance .val { font-size:1.25rem; font-weight:800; color:#81c784; font-variant-numeric:tabular-nums; }
+    .fs-balance .val { font-size:1.25rem; font-weight:800; color:var(--c-pos); font-variant-numeric:tabular-nums; }
     .fs-balance.neg { background:rgba(244,67,54,.08); border-color:rgba(244,67,54,.3); }
-    .fs-balance.neg .val { color:#ef9a9a; }
+    .fs-balance.neg .val { color:var(--c-neg); }
   `]
 })
 export class FinanceShellComponent implements OnInit {

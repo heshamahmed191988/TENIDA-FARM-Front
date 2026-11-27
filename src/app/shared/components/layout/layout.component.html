@@ -105,6 +105,12 @@
           </div>
         </div>
 
+        <button class="btn btn-icon theme-toggle" (click)="theme.toggle()"
+                [title]="theme.theme() === 'dark' ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'"
+                [attr.aria-label]="theme.theme() === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'">
+          {{ theme.theme() === 'dark' ? '☀️' : '🌙' }}
+        </button>
+
         <button class="btn btn-ghost btn-sm hide-mob" (click)="logout()">🚪 خروج</button>
       </div>
     </header>

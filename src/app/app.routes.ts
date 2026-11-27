@@ -16,6 +16,7 @@ export const routes: Routes = [
       { path: 'dashboard',   loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent), title: 'لوحة التحكم' },
       { path: 'finance',     loadChildren: () => import('./features/finance/finance.routes').then(m => m.FINANCE_ROUTES) },
       { path: 'agriculture', loadComponent: () => import('./features/agriculture/agriculture.component').then(m => m.AgricultureComponent), title: 'الزراعة' },
+      { path: 'agriculture/:id', loadComponent: () => import('./features/agriculture/crop-detail/crop-detail.component').then(m => m.CropDetailComponent), title: 'تفاصيل المحصول' },
 
       // Old top-level sections now live inside the finance hub
       { path: 'shareholders',   redirectTo: 'finance/shareholders' },

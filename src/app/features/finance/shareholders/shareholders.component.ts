@@ -6,17 +6,14 @@ import { ToastrService } from 'ngx-toastr';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { FinanceStateService } from '../../../core/services/finance-state.service';
-import {
-  INSTALLMENT_STATUS_BADGE, INSTALLMENT_STATUS_LABEL, InstallmentPosition, InstallmentStatus, JournalEntry,
-  ShareholderPosition, ShareholdersOverview
-} from '../../../core/models/models';
+import { JournalEntry, ShareholderPosition, ShareholdersOverview } from '../../../core/models/models';
 import { apiError, todayIso, yearLabel } from '../../../core/utils/format';
 import { FORMAT_PIPES } from '../../../shared/components/pipes/formatting.pipe';
 import { AttachmentUploaderComponent } from '../../../shared/components/attachments/attachment-uploader.component';
 
 /**
- * «المساهمين» — in Saudi riyals. The SAR amount of each journal contribution is allocated to the SAR
- * installment schedule; the EGP actually received (journal) is shown alongside with the effective rate.
+ * «المساهمين» — what each partner actually paid: SAR (each contribution's riyal amount) and the EGP received into the
+ * treasury, with the effective rate and each partner's share of all contributions. No target / schedule tracking.
  */
 @Component({
   selector: 'app-finance-shareholders',
@@ -27,15 +24,13 @@ import { AttachmentUploaderComponent } from '../../../shared/components/attachme
     .sh-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1.1rem; }
     .sh-card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:1.15rem 1.25rem; display:flex; flex-direction:column; gap:.85rem; transition:var(--tr); }
     .sh-card:hover { transform:translateY(-2px); box-shadow:var(--shadow); }
-    .sh-card.deficit { border-color:rgba(244,67,54,.35); }
     .sh-top { display:flex; align-items:center; gap:.8rem; }
     .sh-top h3 { font-size:1rem; }
     .sh-figs { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; }
-    .sh-figs > div { background:rgba(255,255,255,.03); border:1px solid var(--border-light); border-radius:8px; padding:.5rem .6rem; }
+    .sh-figs > div { background:var(--overlay-1); border:1px solid var(--border-light); border-radius:8px; padding:.5rem .6rem; }
     .sh-figs .l { font-size:.68rem; color:var(--text-muted); }
     .sh-figs .v { font-size:.88rem; font-weight:800; font-variant-numeric:tabular-nums; }
     .sh-figs .v .u { font-size:.62rem; font-weight:600; color:var(--text-muted); }
-    .sch td .st { display:block; margin-top:.2rem; }
     .sh-egp { display:flex; justify-content:space-between; gap:.5rem; font-size:.75rem; color:var(--text-muted); }
     .sh-egp b { color:var(--text-secondary); font-variant-numeric:tabular-nums; }
     .rate-box { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.6rem .85rem; border-radius:8px;
@@ -61,10 +56,7 @@ export class ShareholdersComponent implements OnInit {
   detailContributions = signal<JournalEntry[] | null>(null);
   contributeFor = signal<ShareholderPosition | null>(null);
   editProfile = signal<ShareholderPosition | null>(null);
-  editInstallment = signal<{ sh: ShareholderPosition; inst: InstallmentPosition | null } | null>(null);
 
-  statusLabel = INSTALLMENT_STATUS_LABEL;
-  statusBadge = INSTALLMENT_STATUS_BADGE;
   yearLabel = yearLabel;
   today = todayIso();
 
@@ -84,25 +76,6 @@ export class ShareholdersComponent implements OnInit {
     ownershipPercentage: [25, [Validators.required, Validators.min(0), Validators.max(100)]],
     phoneWhatsApp: [''],
     email: [''],
-  });
-
-  installmentForm = this.fb.group({
-    installmentNumber: [1, [Validators.required, Validators.min(1)]],
-    label: [''],
-    dueDate: [''],
-    amount: [0, [Validators.required, Validators.min(0)]],
-    notes: [''],
-  });
-
-  /** Installment numbers across all shareholders (rows of the schedule matrix). */
-  scheduleRows = computed(() => {
-    const d = this.data();
-    if (!d) return [];
-    const nums = new Map<number, { number: number; label: string; dueDate?: string | null }>();
-    d.shareholders.forEach(s => s.installments.forEach(i => {
-      if (!nums.has(i.installmentNumber)) nums.set(i.installmentNumber, { number: i.installmentNumber, label: i.label, dueDate: i.dueDate });
-    }));
-    return [...nums.values()].sort((a, b) => a.number - b.number);
   });
 
   ngOnInit() {
@@ -144,12 +117,6 @@ export class ShareholdersComponent implements OnInit {
     return sar > 0 && egp > 0 ? egp / sar : null;
   }
 
-  installmentOf(sh: ShareholderPosition, num: number) {
-    return sh.installments.find(i => i.installmentNumber === num);
-  }
-
-  scheduleTotal(sh: ShareholderPosition) { return sh.installments.reduce((a, i) => a + i.amount, 0); }
-
   paidIn(sh: ShareholderPosition, year: number) { return sh.paidByYear.find(y => y.year === year)?.amount ?? 0; }
   paidInYear(year: number) { return (this.data()?.shareholders ?? []).reduce((a, s) => a + this.paidIn(s, year), 0); }
   paidEgpIn(sh: ShareholderPosition, year: number) { return sh.paidEgpByYear.find(y => y.year === year)?.amount ?? 0; }
@@ -160,13 +127,10 @@ export class ShareholdersComponent implements OnInit {
     return (parts[parts.length - 1] || name).charAt(0);
   }
 
-  badge(s: InstallmentStatus) { return this.statusBadge[s]; }
-
   // ── Contribution ──────────────────────────────────────────────
   openContribution(sh: ShareholderPosition) {
-    const next = sh.installments.find(i => i.remaining > 0);
     this.contributionForm.reset({
-      date: todayIso(), amountSar: next?.remaining ?? null, amount: null, description: '', paymentMethodId: '', documentNumber: '', notes: '',
+      date: todayIso(), amountSar: null, amount: null, description: '', paymentMethodId: '', documentNumber: '', notes: '',
     });
     this.attachmentIds = [];
     this.submitted.set(false);
@@ -223,48 +187,6 @@ export class ShareholdersComponent implements OnInit {
         this.load(this.detail()?.id);
       },
       error: e => { this.saving.set(false); this.toastr.error(apiError(e, 'تعذر الحفظ')); }
-    });
-  }
-
-  // ── Installments (admin) ──────────────────────────────────────
-  openInstallment(sh: ShareholderPosition, inst: InstallmentPosition | null) {
-    const nextNo = Math.max(0, ...sh.installments.map(i => i.installmentNumber)) + 1;
-    this.installmentForm.reset({
-      installmentNumber: inst?.installmentNumber ?? nextNo,
-      label: inst?.label ?? `القسط ${nextNo}`,
-      dueDate: inst?.dueDate?.slice(0, 10) ?? '',
-      amount: inst?.amount ?? 0,
-      notes: inst?.notes ?? '',
-    });
-    this.editInstallment.set({ sh, inst });
-  }
-
-  saveInstallment() {
-    const ctx = this.editInstallment();
-    if (!ctx || this.installmentForm.invalid) { this.installmentForm.markAllAsTouched(); return; }
-    const v = this.installmentForm.getRawValue();
-    const input = {
-      installmentNumber: Number(v.installmentNumber), label: v.label || `القسط ${v.installmentNumber}`,
-      dueDate: v.dueDate || null, amount: Number(v.amount), notes: v.notes || null,
-    };
-    this.saving.set(true);
-    const req$ = ctx.inst ? this.api.updateInstallment(ctx.inst.id, input) : this.api.addInstallment(ctx.sh.id, input);
-    req$.subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.editInstallment.set(null);
-        this.toastr.success(ctx.inst ? 'تم تعديل القسط' : 'تمت إضافة القسط');
-        this.load(ctx.sh.id);
-      },
-      error: e => { this.saving.set(false); this.toastr.error(apiError(e, 'تعذر حفظ القسط')); }
-    });
-  }
-
-  deleteInstallment(sh: ShareholderPosition, inst: InstallmentPosition) {
-    if (!confirm(`حذف «${inst.label}» من جدول أقساط ${sh.nameAr}؟`)) return;
-    this.api.deleteInstallment(inst.id).subscribe({
-      next: () => { this.toastr.success('تم حذف القسط'); this.load(sh.id); },
-      error: e => this.toastr.error(apiError(e, 'تعذر الحذف'))
     });
   }
 }

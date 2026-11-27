@@ -1,4 +1,9 @@
 <div class="login-page">
+  <button type="button" class="btn btn-icon login-theme" (click)="theme.toggle()"
+          [title]="theme.theme() === 'dark' ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'"
+          [attr.aria-label]="theme.theme() === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'">
+    {{ theme.theme() === 'dark' ? '☀️' : '🌙' }}
+  </button>
   <!-- Animated background particles -->
   <div class="particles">
     <div class="particle" *ngFor="let p of [1,2,3,4,5,6,7,8,9,10,11,12]"

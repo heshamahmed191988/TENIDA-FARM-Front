@@ -1,16 +1,17 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
   ApiResponse, AuthResponse, LoginRequest, Attachment,
   JournalEntry, JournalEntryInput, JournalQuery, JournalQueryResult,
   FinanceSummary, ActivitySummaryRow, ActivityReport, PayrollReport,
-  ShareholdersOverview, ShareholderPosition, ShareholderInput, InstallmentInput, ContributionInput,
+  ShareholdersOverview, ShareholderPosition, ShareholderInput, ContributionInput,
   Worker, WorkerInput, SalaryPaymentInput,
   AssetsOverview, AssetDetail, AssetRow, AssetInput, Maintenance, MaintenanceInput, MaintenanceUpdateInput,
   LookupBundle, LookupItem, LookupInput, FarmSettings, FarmSettingsInput,
-  DashboardData, CropSummary, CropDetail, CropCycle, CropCycleInput, Harvest, HarvestInput
+  BackupInfo, RestoreResult,
+  DashboardData, CropSummary, CropDetail, CropCycle, CropCycleInput, CropInput, CycleOption, Harvest, HarvestInput
 } from '../models/models';
 import { environment } from '../../../environments/environment';
 
@@ -68,6 +69,19 @@ export class ApiService {
     return this.http.get(`${this.base}/transactions/export`, { params: ApiService.params(q), responseType: 'blob' });
   }
 
+  // ── Backup / restore (Admin) ────────────────────────────────────
+  backupInfo(): Observable<BackupInfo> { return this.get('/backup/info'); }
+  /** Full response so the file name can be read from Content-Disposition. */
+  downloadBackup(kind: 'excel' | 'sql'): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.base}/backup/${kind}`, { observe: 'response', responseType: 'blob' });
+  }
+  restoreBackup(file: File, confirm: string): Observable<RestoreResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('confirm', confirm);
+    return this.post('/backup/restore', form);
+  }
+
   // ── Attachments (proof documents) ───────────────────────────────
   /** Upload one file; emits progress events then the response (data = Attachment). */
   uploadAttachment(file: Blob, fileName: string): Observable<HttpEvent<ApiResponse<Attachment>>> {
@@ -95,9 +109,6 @@ export class ApiService {
   getShareholder(id: string): Observable<ShareholderPosition> { return this.get(`/shareholders/${id}`); }
   updateShareholder(id: string, input: ShareholderInput): Observable<ShareholderPosition> { return this.put(`/shareholders/${id}`, input); }
   addContribution(id: string, input: ContributionInput): Observable<JournalEntry> { return this.post(`/shareholders/${id}/contributions`, input); }
-  addInstallment(id: string, input: InstallmentInput): Observable<ShareholderPosition> { return this.post(`/shareholders/${id}/installments`, input); }
-  updateInstallment(id: string, input: InstallmentInput): Observable<unknown> { return this.put(`/shareholders/installments/${id}`, input); }
-  deleteInstallment(id: string): Observable<unknown> { return this.delete(`/shareholders/installments/${id}`); }
 
   // ── Workers ─────────────────────────────────────────────────────
   getWorkers(includeInactive = true): Observable<Worker[]> {
@@ -135,9 +146,19 @@ export class ApiService {
   // ── Agriculture ─────────────────────────────────────────────────
   getCrops(): Observable<CropSummary[]> { return this.get('/crops'); }
   getCrop(id: string): Observable<CropDetail> { return this.get(`/crops/${id}`); }
+  createCrop(input: CropInput): Observable<CropSummary> { return this.post('/crops', input); }
+  updateCrop(id: string, input: CropInput): Observable<CropSummary> { return this.put(`/crops/${id}`, input); }
   getActiveCycles(): Observable<CropCycle[]> { return this.get('/crops/active-cycles'); }
+  /** All cycles (running first) for the journal «الدورة» field / filter. */
+  getCycleOptions(): Observable<CycleOption[]> { return this.get('/crops/cycle-options'); }
   createCycle(cropId: string, input: CropCycleInput): Observable<CropCycle> { return this.post(`/crops/${cropId}/cycles`, input); }
-  completeCycle(cycleId: string): Observable<CropCycle> { return this.post(`/crops/cycles/${cycleId}/complete`); }
+  updateCycle(cycleId: string, input: CropCycleInput): Observable<CropCycle> { return this.put(`/crops/cycles/${cycleId}`, input); }
+  deleteCycle(cycleId: string): Observable<unknown> { return this.delete(`/crops/cycles/${cycleId}`); }
+  /** Ends the cycle on `actualEndDate` (yyyy-MM-dd, default today on the server). */
+  completeCycle(cycleId: string, actualEndDate?: string): Observable<CropCycle> {
+    const q = actualEndDate ? `?actualHarvestDate=${encodeURIComponent(actualEndDate)}` : '';
+    return this.post(`/crops/cycles/${cycleId}/complete${q}`);
+  }
   reopenCycle(cycleId: string): Observable<CropCycle> { return this.post(`/crops/cycles/${cycleId}/reopen`); }
   addHarvest(cycleId: string, input: HarvestInput): Observable<Harvest> { return this.post(`/crops/cycles/${cycleId}/harvests`, input); }
   deleteHarvest(id: string): Observable<unknown> { return this.delete(`/crops/harvests/${id}`); }

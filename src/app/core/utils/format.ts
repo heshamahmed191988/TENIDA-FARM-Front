@@ -1,5 +1,5 @@
 // Formatting helpers — Egyptian pound (ج.م), Arabic digits, Gregorian dates.
-// The shareholders section (installments / contributions) is in Saudi riyals (ر.س).
+// The shareholders section (partner contributions) is in Saudi riyals (ر.س).
 
 export const CURRENCY_SYMBOL = 'ج.م';
 export const CURRENCY_NAME = 'جنيه مصري';
@@ -95,6 +95,9 @@ export function downloadBlob(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);   // Firefox needs the link in the document
   a.click();
-  URL.revokeObjectURL(url);
+  // revoking right after the click can cancel big downloads — release the blob a bit later
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
 }

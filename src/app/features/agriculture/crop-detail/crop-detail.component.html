@@ -1,0 +1,203 @@
+<div class="crop-page animate-fade">
+
+  <a routerLink="/agriculture" class="back-link">→ العودة إلى الزراعة</a>
+
+  <div class="loading-wrap" *ngIf="loading() && !detail()"><div class="spinner"></div><p>جاري تحميل بيانات المحصول...</p></div>
+  <div class="empty-msg" *ngIf="notFound()">المحصول غير موجود. <a routerLink="/agriculture" class="text-gold">العودة إلى الزراعة</a></div>
+
+  <ng-container *ngIf="detail() as d">
+
+    <!-- Header -->
+    <div class="crop-hero" [style.borderColor]="color() + '55'" [style.background]="color() + '12'">
+      <span class="hero-icon">{{ icon() }}</span>
+      <div class="flex-1">
+        <h2>{{ d.crop.nameAr }}</h2>
+        <div class="hero-meta">
+          <span class="badge" [class.badge-success]="d.crop.isActive" [class.badge-muted]="!d.crop.isActive">{{ d.crop.isActive ? '● نشط' : '○ غير مفعّل' }}</span>
+          <span class="text-sm text-muted">{{ d.crop.activityName ? 'النشاط المالي: ' + d.crop.activityName : 'غير مرتبط بنشاط مالي' }}</span>
+          <span class="text-sm text-muted" *ngIf="d.crop.description">• {{ d.crop.description }}</span>
+        </div>
+      </div>
+      <div class="d-flex gap-1" *ngIf="canEdit()">
+        <button class="btn btn-ghost btn-sm" (click)="openEditCrop()">✏️ تعديل المحصول</button>
+        <button class="btn btn-primary btn-sm" (click)="cycleDialog.set({ cycle: null })" *ngIf="d.crop.isActive">➕ دورة جديدة</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid mb-3">
+      <div class="kpi blue"><div class="kpi-icon">🔄</div><div>
+        <div class="kpi-label">الدورات</div>
+        <div class="kpi-value">{{ d.cycles.length | egp:'plain' }}</div>
+        <div class="kpi-sub">{{ running().length | egp:'plain' }} جارية • {{ finished().length | egp:'plain' }} منتهية</div>
+      </div></div>
+      <div class="kpi gold"><div class="kpi-icon">📐</div><div>
+        <div class="kpi-label">المساحة المزروعة هذا العام</div>
+        <div class="kpi-value">{{ currentYearArea() | egp:'plain' }}<span class="kpi-unit">فدان</span></div>
+      </div></div>
+      <div class="kpi green"><div class="kpi-icon">📈</div><div>
+        <div class="kpi-label">الإيرادات (دفتر اليومية)</div>
+        <div class="kpi-value amount-pos">{{ d.crop.revenue | egp:'plain' }}<span class="kpi-unit">ج.م</span></div>
+      </div></div>
+      <div class="kpi red"><div class="kpi-icon">💰</div><div>
+        <div class="kpi-label">الصافي</div>
+        <div class="kpi-value" [class.amount-pos]="d.crop.net >= 0" [class.amount-neg]="d.crop.net < 0">{{ d.crop.net | egp:'plain' }}<span class="kpi-unit">ج.م</span></div>
+        <div class="kpi-sub">التكاليف {{ d.crop.cost | egp }}</div>
+      </div></div>
+    </div>
+
+    <!-- What the buttons do -->
+    <div class="help-panel mb-3">
+      <button class="help-toggle" (click)="showHelp.set(!showHelp())">
+        <span>❔ ما معنى أزرار الدورة؟</span><span>{{ showHelp() ? '▲' : '▼' }}</span>
+      </button>
+      <div class="help-grid" *ngIf="showHelp()">
+        <div class="help-item"><b>{{ help.harvest.title }}</b><p>{{ help.harvest.long }}</p></div>
+        <div class="help-item"><b>{{ help.end.title }}</b><p>{{ help.end.long }}</p></div>
+        <div class="help-item"><b>{{ help.reopen.title }}</b><p>{{ help.reopen.long }}</p></div>
+      </div>
+    </div>
+
+    <!-- Running cycles -->
+    <div class="section-head">
+      <h3>🟢 الدورات الجارية <span class="badge badge-success">{{ running().length }}</span></h3>
+    </div>
+    <div class="cycle-list mb-3">
+      <ng-container *ngFor="let c of running()">
+        <ng-container *ngTemplateOutlet="cycleCard; context: { $implicit: c }"></ng-container>
+      </ng-container>
+      <div class="empty-msg" *ngIf="!running().length">
+        لا توجد دورة جارية لهذا المحصول
+        <span *ngIf="canEdit() && d.crop.isActive"> — <a class="text-gold" (click)="cycleDialog.set({ cycle: null })" style="cursor:pointer">أضف دورة جديدة</a></span>
+      </div>
+    </div>
+
+    <!-- Previous cycles by year -->
+    <div class="section-head">
+      <h3>📚 الدورات السابقة <span class="badge badge-muted">{{ finished().length }}</span></h3>
+      <div class="seg" *ngIf="years().length > 1">
+        <button [class.active]="yearFilter() === null" (click)="yearFilter.set(null)">كل السنوات</button>
+        <button *ngFor="let y of years()" [class.active]="yearFilter() === y" (click)="yearFilter.set(y)">{{ yearLabel(y) }}</button>
+      </div>
+    </div>
+    <div class="mb-3">
+      <div *ngFor="let g of finishedByYear()" class="year-group">
+        <div class="year-title">موسم {{ yearLabel(g.year) }} <span class="cell-sub">— {{ g.cycles.length | egp:'plain' }} منتهية<ng-container *ngIf="runningInYear(g.year) as r"> + {{ r | egp:'plain' }} جارية (بالأعلى)</ng-container></span></div>
+        <div class="cycle-list">
+          <ng-container *ngFor="let c of g.cycles">
+            <ng-container *ngTemplateOutlet="cycleCard; context: { $implicit: c }"></ng-container>
+          </ng-container>
+        </div>
+      </div>
+      <div class="empty-msg" *ngIf="!finishedByYear().length">لا توجد دورات منتهية{{ yearFilter() ? ' في هذه السنة' : '' }}</div>
+    </div>
+
+    <!-- Activity movements not linked to a cycle -->
+    <div class="info-banner mb-3" *ngIf="d.unassignedCount">
+      ℹ️ حركات على نشاط «{{ d.crop.activityName }}» غير مرتبطة بأي دورة:
+      إيرادات <b>{{ d.unassignedIncome | egp }}</b> • تكاليف <b>{{ d.unassignedExpense | egp }}</b>
+      ({{ d.unassignedCount | egp:'plain' }} حركة) — تُحسب في إجمالي المحصول وليس في دورة بعينها.
+      <a class="text-gold" style="margin-inline-start:auto;white-space:nowrap"
+         [routerLink]="['/finance/journal']" [queryParams]="{ activityId: d.crop.activityId, cycle: 'none' }">عرض الحركات ←</a>
+    </div>
+
+    <!-- Money by year -->
+    <div class="card">
+      <div class="card-header"><h3>💰 النتائج المالية حسب السنة</h3><span class="badge badge-gold" *ngIf="d.crop.activityName">نشاط «{{ d.crop.activityName }}»</span></div>
+      <div class="table-wrap" *ngIf="d.byYear.length; else noFin">
+        <table class="tbl compact">
+          <thead><tr><th>السنة</th><th class="num">الإيرادات</th><th class="num">التكاليف</th><th class="num">الصافي</th><th class="num">الهامش</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let y of d.byYear">
+              <td class="fw-bold">{{ yearLabel(y.year) }}</td>
+              <td class="num amount-pos">{{ y.income | egp:'plain' }}</td>
+              <td class="num amount-neg">{{ y.expense | egp:'plain' }}</td>
+              <td class="num fw-800" [class.text-success]="y.net >= 0" [class.text-danger]="y.net < 0">{{ y.net | egp:'plain' }}</td>
+              <td class="num">{{ y.margin | pct }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #noFin><div class="empty-msg">لا توجد حركات مالية مرتبطة بهذا المحصول</div></ng-template>
+    </div>
+  </ng-container>
+</div>
+
+<!-- One cycle (used for running and previous cycles) -->
+<ng-template #cycleCard let-c>
+  <div class="cycle-card" [class.running]="!c.isCompleted">
+    <div class="cycle-top">
+      <div>
+        <div class="cycle-name">{{ c.cycleName }}</div>
+        <span class="badge" [class.badge-success]="!c.isCompleted" [class.badge-muted]="c.isCompleted">
+          {{ c.isCompleted ? '✔ منتهية' : '● جارية' }}</span>
+      </div>
+      <div class="cycle-actions" *ngIf="canEdit()">
+        <ng-container *ngIf="!c.isCompleted">
+          <button class="btn btn-secondary btn-sm" (click)="harvestFor.set(c)" [title]="help.harvest.short">🌾 تسجيل حصاد</button>
+          <button class="btn btn-primary btn-sm" (click)="endFor.set(c)" [title]="help.end.short">✔ إنهاء الدورة</button>
+        </ng-container>
+        <button class="btn btn-ghost btn-sm" *ngIf="c.isCompleted" (click)="reopen(c)" [title]="help.reopen.short">↺ إعادة فتح</button>
+        <button class="btn btn-icon btn-sm" (click)="cycleDialog.set({ cycle: c })" title="تعديل بيانات الدورة">✏️</button>
+        <button class="btn btn-icon btn-sm" *ngIf="!c.harvests.length && !c.movementsCount" (click)="deleteCycle(c)" [title]="help.delete.short">🗑️</button>
+      </div>
+    </div>
+
+    <div class="cycle-facts">
+      <div><span class="l">تاريخ الزراعة</span><span>{{ c.plantingDate | arDate }}</span></div>
+      <div><span class="l">الحصاد المتوقع</span><span>{{ c.expectedHarvestDate ? (c.expectedHarvestDate | arDate) : '—' }}</span></div>
+      <div><span class="l">{{ c.isCompleted ? 'تاريخ الانتهاء' : 'الحالة' }}</span>
+        <span>{{ c.isCompleted ? (c.actualHarvestDate | arDate) : 'جارية حتى الآن' }}</span></div>
+      <div><span class="l">المدة</span><span>{{ cycleDays(c) | egp:'plain' }} يوم</span></div>
+      <div><span class="l">المساحة</span><span>{{ c.areaFeddan | egp:'plain' }} فدان</span></div>
+      <div><span class="l">تكلفة التقاوي</span><span>{{ c.seedCost ? (c.seedCost | egp) : '—' }}</span></div>
+    </div>
+    <div class="cell-sub mb-1" *ngIf="c.notes">📝 {{ c.notes }}</div>
+
+    <div class="cycle-money">
+      <span class="money-title">💰 حركات الدورة في دفتر اليومية</span>
+      <ng-container *ngIf="c.movementsCount; else noMoney">
+        <span>الإيرادات <b class="amount-pos">{{ c.income | egp }}</b></span>
+        <span>التكاليف <b class="amount-neg">{{ c.expense | egp }}</b></span>
+        <span>الصافي <b [class.amount-pos]="c.net >= 0" [class.amount-neg]="c.net < 0">{{ c.net | egp }}</b></span>
+        <a class="text-gold" [routerLink]="['/finance/journal']" [queryParams]="{ cropCycleId: c.id }">📒 {{ c.movementsCount | egp:'plain' }} حركة ←</a>
+      </ng-container>
+      <ng-template #noMoney>
+        <span class="text-muted">لا توجد حركات مرتبطة بهذه الدورة — اختر الدورة في حقل «الدورة الزراعية» عند تسجيل الحركة.</span>
+      </ng-template>
+    </div>
+
+    <div class="harvest-head">
+      <span class="fw-bold text-sm">🌾 الحصاد ({{ c.harvests.length | egp:'plain' }} سجل)</span>
+      <span class="text-sm" *ngIf="c.harvests.length">
+        الإجمالي: <span *ngFor="let t of harvestTotals(c)" class="chip">{{ t.quantity | egp:'plain' }} {{ t.unit }}</span>
+        <span *ngIf="harvestValue(c)" class="text-success"> • قيمة تقديرية {{ harvestValue(c) | egp }}</span>
+      </span>
+    </div>
+    <div class="table-wrap" *ngIf="c.harvests.length; else noHarvest">
+      <table class="tbl compact">
+        <thead><tr><th>التاريخ</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th><th class="num">القيمة</th><th>المشتري</th><th>ملاحظات</th><th *ngIf="canEdit()"></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let h of c.harvests">
+            <td class="text-sm">{{ h.harvestDate | arDate }}</td>
+            <td class="num">{{ h.quantity | egp:'plain' }} {{ h.unit }}</td>
+            <td class="num">{{ h.pricePerUnit ? (h.pricePerUnit | egp:'plain') : '—' }}</td>
+            <td class="num">{{ h.totalValue ? (h.totalValue | egp:'plain') : '—' }}</td>
+            <td class="text-sm">{{ h.buyerName || '—' }}</td>
+            <td class="text-sm">{{ h.notes || '—' }}</td>
+            <td *ngIf="canEdit()"><button class="btn btn-icon btn-sm" (click)="deleteHarvest(h.id)" title="حذف سجل الحصاد">🗑️</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ng-template #noHarvest><div class="text-sm text-muted">لم يُسجَّل حصاد بعد</div></ng-template>
+  </div>
+</ng-template>
+
+<!-- Dialogs -->
+<app-crop-dialog *ngIf="editingCrop() && detail()" [crop]="detail()!.crop" [crops]="allCrops()"
+                 (saved)="afterChange()" (closed)="editingCrop.set(false)"></app-crop-dialog>
+<app-cycle-dialog *ngIf="cycleDialog() as cd" [cropId]="detail()!.crop.id" [cropName]="detail()!.crop.nameAr" [cycle]="cd.cycle"
+                  (saved)="afterChange()" (closed)="cycleDialog.set(null)"></app-cycle-dialog>
+<app-harvest-dialog *ngIf="harvestFor() as hc" [cycle]="hc" (saved)="afterChange()" (closed)="harvestFor.set(null)"></app-harvest-dialog>
+<app-end-cycle-dialog *ngIf="endFor() as ec" [cycle]="ec" (saved)="afterChange()" (closed)="endFor.set(null)"></app-end-cycle-dialog>

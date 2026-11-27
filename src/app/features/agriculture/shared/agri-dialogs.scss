@@ -1,0 +1,12 @@
+/* Shared by the agriculture dialogs (crop, cycle, harvest, end cycle). */
+.crop-preview { display:flex; align-items:center; gap:.85rem; padding:.75rem 1rem; border:1px solid; border-radius:10px; margin-bottom:1rem;
+  .crop-icon { font-size:2rem; } }
+.check-row { display:flex; align-items:center; gap:.55rem; min-height:42px; font-weight:500; cursor:pointer;
+  input { width:18px; height:18px; accent-color:var(--primary-light); } }
+.help-note { display:flex; gap:.6rem; align-items:flex-start; padding:.7rem .9rem; margin-bottom:1rem; border-radius:10px;
+  background:rgba(33,150,243,.08); border:1px solid rgba(33,150,243,.25); font-size:.82rem; line-height:1.7; color:var(--text-secondary);
+  b { color:var(--text-primary); } }
+.harvest-calc { display:flex; justify-content:space-between; padding:.6rem .85rem; border-radius:8px;
+  background:rgba(76,175,80,.08); border:1px solid rgba(76,175,80,.25); }
+.facts { display:grid; grid-template-columns:repeat(2,1fr); gap:.4rem .9rem; font-size:.82rem; margin-bottom:1rem;
+  .l { color:var(--text-muted); } }

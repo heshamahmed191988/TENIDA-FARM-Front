@@ -24,10 +24,9 @@ export interface ApiResponse<T> {
 // ── Enums ─────────────────────────────────────────────────────────
 export type TransactionType = 'Income' | 'Expense';
 export type LookupKind = 'IncomeItem' | 'ExpenseItem' | 'Activity' | 'PaymentMethod';
-export type InstallmentStatus = 'Upcoming' | 'Paid' | 'Overdue' | 'PartiallyPaid' | 'Waived';
 export type MaintenanceStatus = 'Pending' | 'InProgress' | 'Completed' | 'Cancelled';
 export type MaintenancePriority = 'Low' | 'Normal' | 'High' | 'Critical';
-export type CropType = 'Alfalfa' | 'SeasonalCrop' | 'Lemon' | 'Mango' | 'SaidiDates' | 'Livestock' | 'FishFarm' | 'MedjoolDates';
+export type CropType = 'Alfalfa' | 'SeasonalCrop' | 'Lemon' | 'Mango' | 'SaidiDates' | 'Livestock' | 'FishFarm' | 'MedjoolDates' | 'Other';
 export type InfrastructureCategory = 'Well' | 'SolarEnergy' | 'IrrigationNetwork' | 'LandPreparation' | 'Roads'
   | 'Buildings' | 'Equipment' | 'Windbreaks' | 'WaterPond' | 'Electricity';
 
@@ -68,6 +67,10 @@ export interface JournalEntry {
   attachmentCount: number;
   /** Partner contributions only: amount paid in Saudi riyals. */
   amountSar?: number | null;
+  /** Optional crop cycle (الدورة) — null = general farm movement. */
+  cropCycleId?: string | null;
+  cropCycleName?: string | null;
+  cropName?: string | null;
 }
 
 /** Proof document (image / PDF) attached to a journal movement. */
@@ -91,6 +94,8 @@ export interface JournalEntryInput {
   amount: number;
   /** Required when the item is «مساهمة شريك»: amount paid in SAR. */
   amountSar?: number | null;
+  /** Optional crop cycle — must belong to a crop whose activity is `activityId` (when the crop has one). */
+  cropCycleId?: string | null;
   shareholderId?: string | null;
   workerId?: string | null;
   paymentMethodId?: string | null;
@@ -113,6 +118,9 @@ export interface JournalQuery {
   paymentMethodId?: string;
   search?: string;
   hasAttachments?: boolean;
+  cropCycleId?: string;
+  /** true = only movements linked to a cycle, false = only general ones. */
+  hasCycle?: boolean;
   sort?: 'asc' | 'desc';
 }
 
@@ -226,20 +234,7 @@ export interface PayrollReport {
 }
 
 // ── Shareholders ──────────────────────────────────────────────────
-// Installments, required/paid/remaining/overdue are in Saudi riyals (SAR).
-// Contributions are booked in the journal in EGP and carry their SAR amount.
-export interface InstallmentPosition {
-  id: string;
-  installmentNumber: number;
-  label: string;
-  dueDate?: string | null;
-  amount: number;
-  allocated: number;
-  remaining: number;
-  status: InstallmentStatus;
-  notes?: string | null;
-}
-
+// What partners actually paid: SAR (each contribution's riyal amount) and EGP received. No target / schedule.
 export interface ShareholderPosition {
   id: string;
   nameAr: string;
@@ -248,15 +243,13 @@ export interface ShareholderPosition {
   phoneWhatsApp?: string | null;
   email?: string | null;
   isActive: boolean;
-  totalRequired: number;
+  /** SAR */
   totalPaid: number;
-  balance: number;
-  progressPct: number;
-  overdueAmount: number;
+  /** Share of all partners' SAR contributions, 0–100. */
+  sharePct: number;
   contributionsCount: number;
   lastContributionDate?: string | null;
   paidByYear: YearAmount[];
-  installments: InstallmentPosition[];
   /** EGP actually received into the treasury. */
   totalPaidEgp: number;
   /** Σ EGP ÷ Σ SAR of the contributions. */
@@ -266,28 +259,23 @@ export interface ShareholderPosition {
 }
 
 export interface ShareholdersOverview {
-  totalRequired: number;
   totalPaid: number;
-  totalOverdue: number;
-  totalBalance: number;
-  years: number[];
-  shareholders: ShareholderPosition[];
   totalPaidEgp: number;
   averageRate?: number | null;
+  contributionsCount: number;
   contributionsWithoutSar: number;
+  years: number[];
+  shareholders: ShareholderPosition[];
 }
 
 export interface ShareholderInput {
   nameAr: string; nameEn?: string | null; ownershipPercentage: number;
   phoneWhatsApp?: string | null; email?: string | null;
 }
-export interface InstallmentInput {
-  installmentNumber: number; label: string; dueDate?: string | null; amount: number; notes?: string | null;
-}
 export interface ContributionInput {
   attachmentIds?: string[];
   date: string;
-  /** Paid in SAR — counts against the installment schedule. */
+  /** Paid in Saudi riyals. */
   amountSar: number;
   /** Received in EGP — booked in the journal. */
   amount: number;
@@ -404,10 +392,8 @@ export interface FarmSettings {
 export interface FarmSettingsInput { projectName: string; openingBalance: number; ledgerStartDate: string; requireAttachments: boolean; }
 
 // ── Dashboard ─────────────────────────────────────────────────────
-/** Amounts in SAR. */
-export interface ShareholderMini {
-  id: string; nameAr: string; totalRequired: number; totalPaid: number; balance: number; progressPct: number;
-}
+/** Paid in SAR and share of all partners' contributions (0–100). */
+export interface ShareholderMini { id: string; nameAr: string; totalPaid: number; sharePct: number; }
 export interface DashboardData {
   kpis: FinanceKpis;
   selectedYear: number;
@@ -419,8 +405,8 @@ export interface DashboardData {
   incomeItems: AmountShareRow[];
   activities: ActivitySummaryRow[];
   shareholders: ShareholderMini[];
-  /** SAR */
-  totalOverdueInstallments: number;
+  /** Σ SAR paid by all partners. */
+  shareholdersPaidSar: number;
   recentMovements: JournalEntry[];
 }
 
@@ -438,8 +424,24 @@ export interface CropCycle {
   id: string; cropId: string; cropName: string; cycleName: string; plantingDate: string;
   expectedHarvestDate?: string | null; actualHarvestDate?: string | null; areaFeddan: number; seedCost?: number | null;
   isCompleted: boolean; notes?: string | null; harvests: Harvest[];
+  /** Journal movements linked to this cycle (EGP). */
+  income: number; expense: number; net: number; movementsCount: number;
 }
-export interface CropDetail { crop: CropSummary; cycles: CropCycle[]; byYear: ActivityYearRow[]; }
+export interface CropDetail {
+  crop: CropSummary; cycles: CropCycle[]; byYear: ActivityYearRow[];
+  /** Movements of the crop's activity not linked to any cycle. */
+  unassignedIncome: number; unassignedExpense: number; unassignedCount: number;
+}
+/** Light cycle entry for the journal «الدورة» field and filter. */
+export interface CycleOption {
+  id: string; cycleName: string; cropId: string; cropName: string; activityId?: string | null;
+  isCompleted: boolean; plantingDate: string;
+}
+/** Create / edit a crop card. `createActivity` links it to an activity with the crop's name (created if missing). */
+export interface CropInput {
+  nameAr: string; nameEn?: string | null; cropType: CropType; description?: string | null; isActive: boolean;
+  activityId?: string | null; createActivity?: boolean;
+}
 export interface CropCycleInput {
   cycleName: string; plantingDate: string; expectedHarvestDate?: string | null;
   areaFeddan: number; seedCost?: number | null; notes?: string | null;
@@ -449,15 +451,17 @@ export interface HarvestInput {
   buyerName?: string | null; notes?: string | null;
 }
 
+// ── Backup / restore (admin) ──────────────────────────────────────
+export interface BackupTableInfo { name: string; nameAr: string; rows: number; }
+export interface BackupInfo { schemaVersion: string; generatedAtUtc: string; tables: BackupTableInfo[]; totalRows: number; }
+export interface RestoreResult {
+  backupCreatedAtUtc: string; backupSchemaVersion: string; tables: BackupTableInfo[]; totalRows: number;
+  /** Automatic backup of the data as it was just before the restore (kept on the server). */
+  safetyBackupFile: string; currentBalance: number;
+}
+
 // ── Arabic labels ─────────────────────────────────────────────────
 export const TYPE_LABEL: Record<TransactionType, string> = { Income: 'وارد', Expense: 'منصرف' };
-
-export const INSTALLMENT_STATUS_LABEL: Record<InstallmentStatus, string> = {
-  Paid: 'مسدد', PartiallyPaid: 'مسدد جزئياً', Overdue: 'متأخر', Upcoming: 'قادم', Waived: 'غير مستحق',
-};
-export const INSTALLMENT_STATUS_BADGE: Record<InstallmentStatus, string> = {
-  Paid: 'badge-success', PartiallyPaid: 'badge-warning', Overdue: 'badge-danger', Upcoming: 'badge-info', Waived: 'badge-gold',
-};
 
 export const MAINTENANCE_STATUS_LABEL: Record<MaintenanceStatus, string> = {
   Pending: 'قيد الانتظار', InProgress: 'جاري التنفيذ', Completed: 'مكتمل', Cancelled: 'ملغي',
@@ -485,9 +489,15 @@ export const LOOKUP_KIND_LABEL: Record<LookupKind, string> = {
 
 export const CROP_ICON: Record<CropType, string> = {
   Alfalfa: '🌿', SeasonalCrop: '🌾', Lemon: '🍋', Mango: '🥭', SaidiDates: '🌴',
-  Livestock: '🐄', FishFarm: '🐟', MedjoolDates: '🌴',
+  Livestock: '🐄', FishFarm: '🐟', MedjoolDates: '🌴', Other: '🌱',
+};
+/** Crop types in the order shown in the crop form. */
+export const CROP_TYPE_LABEL: Record<CropType, string> = {
+  SeasonalCrop: 'زراعة موسمية (قمح، ذرة ...)', Alfalfa: 'البرسيم الحجازي', SaidiDates: 'نخيل صعيدي',
+  MedjoolDates: 'نخيل مجدول', Lemon: 'ليمون / موالح', Mango: 'مانجو / فاكهة', Livestock: 'إنتاج حيواني',
+  FishFarm: 'مزرعة سمكية', Other: 'أخرى',
 };
 export const CROP_COLOR: Record<CropType, string> = {
   Alfalfa: '#4caf50', SeasonalCrop: '#c8a84b', Lemon: '#ffeb3b', Mango: '#ff9800',
-  SaidiDates: '#8d6e63', Livestock: '#9e9e9e', FishFarm: '#03a9f4', MedjoolDates: '#a1887f',
+  SaidiDates: '#8d6e63', Livestock: '#9e9e9e', FishFarm: '#03a9f4', MedjoolDates: '#a1887f', Other: '#66bb6a',
 };

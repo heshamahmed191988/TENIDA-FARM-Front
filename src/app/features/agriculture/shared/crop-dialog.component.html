@@ -1,0 +1,78 @@
+<div class="modal-overlay" (click)="closed.emit()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ crop ? '✏️ تعديل المحصول — ' + crop.nameAr : '➕ محصول جديد' }}</h3>
+      <button class="close-btn" (click)="closed.emit()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form [formGroup]="form" class="modal-form">
+        <div class="crop-preview" [style.borderColor]="color(form.value.cropType) + '66'"
+             [style.background]="color(form.value.cropType) + '14'">
+          <span class="crop-icon">{{ icon(form.value.cropType) }}</span>
+          <div>
+            <div class="fw-bold">{{ form.value.nameAr || 'اسم المحصول' }}</div>
+            <div class="cell-sub">معاينة البطاقة</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>اسم المحصول <span class="req">*</span></label>
+            <input class="form-control" formControlName="nameAr" placeholder="مثال: الذرة الصفراء" maxlength="100"
+                   [class.invalid]="form.controls.nameAr.invalid && form.controls.nameAr.touched">
+          </div>
+          <div class="form-group">
+            <label>الاسم بالإنجليزية</label>
+            <input class="form-control" formControlName="nameEn" dir="ltr" placeholder="Yellow corn" maxlength="100">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>نوع المحصول <span class="req">*</span></label>
+            <select class="form-control" formControlName="cropType">
+              <option *ngFor="let t of cropTypes" [value]="t.value">{{ icon(t.value) }} {{ t.label }}</option>
+            </select>
+            <span class="field-hint">يحدد أيقونة ولون البطاقة</span>
+          </div>
+          <div class="form-group">
+            <label>الحالة</label>
+            <label class="check-row">
+              <input type="checkbox" formControlName="isActive">
+              <span>{{ form.value.isActive ? 'نشط — يمكن إضافة دورات جديدة' : 'غير مفعّل — يبقى السجل ولا تُضاف دورات' }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>النشاط المالي المرتبط (دفتر اليومية)</label>
+          <select class="form-control" formControlName="activity">
+            <option [value]="NEW_ACTIVITY">➕ إنشاء نشاط جديد باسم المحصول</option>
+            <option *ngFor="let a of activityOptions()" [value]="a.id">{{ a.name }}</option>
+            <option value="">— بدون ربط —</option>
+          </select>
+          <span class="field-hint" *ngIf="form.value.activity === NEW_ACTIVITY">
+            يُضاف نشاط «{{ form.value.nameAr || 'اسم المحصول' }}» إلى قائمة الأنشطة، ويُستخدم عند تسجيل إيرادات ومصروفات هذا المحصول في دفتر اليومية.
+          </span>
+          <span class="field-hint" *ngIf="form.value.activity && form.value.activity !== NEW_ACTIVITY">
+            إيرادات وتكاليف البطاقة تُحسب من حركات هذا النشاط في دفتر اليومية.
+          </span>
+          <span class="field-hint" *ngIf="!form.value.activity">
+            بدون ربط لن تظهر أي أرقام مالية على البطاقة.
+          </span>
+        </div>
+
+        <div class="form-group">
+          <label>وصف مختصر</label>
+          <input class="form-control" formControlName="description" placeholder="اختياري — يظهر أسفل البطاقة" maxlength="500">
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" (click)="closed.emit()">إلغاء</button>
+      <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
+        {{ saving() ? 'جاري الحفظ...' : (crop ? 'حفظ التعديل' : 'إضافة المحصول') }}
+      </button>
+    </div>
+  </div>
+</div>

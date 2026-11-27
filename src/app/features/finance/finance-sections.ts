@@ -4,7 +4,7 @@ export interface FinanceSection { path: string; label: string; icon: string; hin
 export const FINANCE_SECTIONS: FinanceSection[] = [
   { path: 'overview',     label: 'نظرة عامة',             icon: '📈', hint: 'ملخص الخزينة والمنصرف والوارد حسب البند والسنة' },
   { path: 'journal',      label: 'دفتر اليومية',          icon: '📒', hint: 'كل حركات الوارد والمنصرف' },
-  { path: 'shareholders', label: 'المساهمون',             icon: '👥', hint: 'مساهمات الشركاء والأقساط' },
+  { path: 'shareholders', label: 'المساهمون',             icon: '👥', hint: 'مساهمات الشركاء المسددة' },
   { path: 'payroll',      label: 'الرواتب والعمالة',       icon: '👷', hint: 'الموظفون والعمال وكشف الرواتب' },
   { path: 'assets',       label: 'الأصول والبنية التحتية', icon: '🏗️', hint: 'تكلفة التأسيس والإهلاك والصيانة' },
   { path: 'activities',   label: 'تقارير الأنشطة',        icon: '🌾', hint: 'إيرادات ومصروفات كل نشاط / محصول' },

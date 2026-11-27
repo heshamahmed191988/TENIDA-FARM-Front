@@ -7,7 +7,7 @@ import { Subject, debounceTime } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { FinanceStateService } from '../../../core/services/finance-state.service';
-import { JournalEntry, JournalQuery, JournalQueryResult, LookupBundle, TransactionType } from '../../../core/models/models';
+import { CycleOption, JournalEntry, JournalQuery, JournalQueryResult, LookupBundle, TransactionType } from '../../../core/models/models';
 import { apiError, downloadBlob, todayIso } from '../../../core/utils/format';
 import { FORMAT_PIPES } from '../../../shared/components/pipes/formatting.pipe';
 import { EntryFormComponent } from '../shared/entry-form.component';
@@ -17,8 +17,12 @@ interface Filters {
   search: string; from: string; to: string; type: TransactionType | '';
   itemId: string; activityId: string; party: string; paymentMethodId: string;
   proof: '' | 'with' | 'without';
+  /** '' = all · CYCLE_NONE = general only · CYCLE_ANY = linked to any cycle · otherwise a cycle id. */
+  cycle: string;
 }
-const EMPTY: Filters = { search: '', from: '', to: '', type: '', itemId: '', activityId: '', party: '', paymentMethodId: '', proof: '' };
+const EMPTY: Filters = { search: '', from: '', to: '', type: '', itemId: '', activityId: '', party: '', paymentMethodId: '', proof: '', cycle: '' };
+export const CYCLE_NONE = 'none';
+export const CYCLE_ANY = 'any';
 
 @Component({
   selector: 'app-journal',
@@ -44,6 +48,15 @@ export class JournalComponent implements OnInit {
   showFilters = signal(window.innerWidth > 900);
   /** Filters list every item/party, including deactivated ones (old rows still reference them). */
   filterLookups = signal<LookupBundle | null>(null);
+  cycleOptions = signal<CycleOption[]>([]);
+  readonly CYCLE_NONE = CYCLE_NONE;
+  readonly CYCLE_ANY = CYCLE_ANY;
+  /** Cycle filter options grouped by crop. */
+  cycleGroups = computed(() => {
+    const groups = new Map<string, CycleOption[]>();
+    this.cycleOptions().forEach(c => groups.set(c.cropName, [...(groups.get(c.cropName) ?? []), c]));
+    return [...groups.entries()].map(([crop, cycles]) => ({ crop, cycles }));
+  });
 
   editing = signal<JournalEntry | null>(null);
   showForm = signal(false);
@@ -66,6 +79,7 @@ export class JournalComponent implements OnInit {
   ngOnInit() {
     this.state.loadLookups().subscribe();
     this.api.getLookups(true).subscribe(b => this.filterLookups.set(b));
+    this.api.getCycleOptions().subscribe({ next: c => this.cycleOptions.set(c), error: () => {} });
     const qp = this.route.snapshot.queryParamMap;
     this.filters.set({
       ...EMPTY,
@@ -75,6 +89,7 @@ export class JournalComponent implements OnInit {
       party: qp.get('shareholderId') ? `s:${qp.get('shareholderId')}` : qp.get('workerId') ? `w:${qp.get('workerId')}` : '',
       from: qp.get('from') ?? '',
       to: qp.get('to') ?? '',
+      cycle: qp.get('cropCycleId') ?? (qp.get('cycle') === CYCLE_NONE ? CYCLE_NONE : ''),
     });
     this.search$.pipe(debounceTime(350)).subscribe(() => { this.page.set(1); this.load(); });
     this.load();
@@ -90,6 +105,8 @@ export class JournalComponent implements OnInit {
       hasAttachments: f.proof === 'with' ? true : f.proof === 'without' ? false : undefined,
       shareholderId: f.party.startsWith('s:') ? f.party.slice(2) : undefined,
       workerId: f.party.startsWith('w:') ? f.party.slice(2) : undefined,
+      cropCycleId: f.cycle && f.cycle !== CYCLE_NONE && f.cycle !== CYCLE_ANY ? f.cycle : undefined,
+      hasCycle: f.cycle === CYCLE_NONE ? false : f.cycle === CYCLE_ANY ? true : undefined,
     };
   }
 

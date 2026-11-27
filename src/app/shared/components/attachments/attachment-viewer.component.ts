@@ -74,7 +74,7 @@ interface Loaded extends Attachment { url?: string; safeUrl?: SafeResourceUrl; }
   styles: [`
     .viewer-layout { display:grid; grid-template-columns:90px 1fr; gap:1rem; }
     .thumbs { display:flex; flex-direction:column; gap:.5rem; max-height:560px; overflow:auto; }
-    .thumb { width:84px; height:84px; border-radius:10px; overflow:hidden; border:2px solid var(--border-light); background:rgba(255,255,255,.04);
+    .thumb { width:84px; height:84px; border-radius:10px; overflow:hidden; border:2px solid var(--border-light); background:var(--overlay-2);
       cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:2rem; padding:0; }
     .thumb.active { border-color:var(--secondary); }
     .thumb img { width:100%; height:100%; object-fit:cover; }

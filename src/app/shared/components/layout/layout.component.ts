@@ -4,6 +4,7 @@ import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } fro
 import { filter } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { FinanceStateService } from '../../../core/services/finance-state.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { EgpPipe } from '../pipes/formatting.pipe';
 import { FINANCE_SECTIONS } from '../../../features/finance/finance-sections';
 
@@ -19,6 +20,7 @@ interface NavItem { path: string; label: string; icon: string; children?: NavIte
 export class LayoutComponent implements OnInit {
   auth = inject(AuthService);
   state = inject(FinanceStateService);
+  theme = inject(ThemeService);
   router = inject(Router);
 
   sidebarOpen = signal(window.innerWidth > 1024);

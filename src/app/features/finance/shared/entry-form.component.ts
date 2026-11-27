@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from '../../../core/services/api.service';
 import { FinanceStateService } from '../../../core/services/finance-state.service';
-import { JournalEntry, JournalEntryInput, LOOKUP_CODES, TransactionType } from '../../../core/models/models';
+import { CycleOption, JournalEntry, JournalEntryInput, LOOKUP_CODES, TransactionType } from '../../../core/models/models';
 import { apiError, fmtMoney, fmtRate, todayIso } from '../../../core/utils/format';
 import { AttachmentUploaderComponent } from '../../../shared/components/attachments/attachment-uploader.component';
 
@@ -46,9 +46,11 @@ export class EntryFormComponent implements OnInit {
     activityId: ['', Validators.required],
     description: ['', [Validators.required, Validators.maxLength(500)]],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    /** «مساهمة شريك» only: amount paid in SAR (counts against the installment schedule). */
+    /** «مساهمة شريك» only: amount paid in SAR (added to the partner's contributions). */
     amountSar: [null as number | null],
     party: [''],
+    /** '' = general movement (no cycle). */
+    cropCycleId: [''],
     paymentMethodId: [''],
     documentNumber: [''],
     notes: [''],
@@ -59,6 +61,24 @@ export class EntryFormComponent implements OnInit {
   paymentMethods = computed(() => this.state.lookups()?.paymentMethods ?? []);
   shareholders = computed(() => this.state.lookups()?.shareholders ?? []);
   workers = computed(() => this.state.lookups()?.workers ?? []);
+
+  /** All crop cycles (running first); filtered below by the selected activity. */
+  cycleOptions = signal<CycleOption[]>([]);
+  activityId = signal<string>('');
+  /**
+   * Cycles that fit the selected activity: cycles of crops linked to it, plus cycles of crops that have no
+   * activity. With no activity selected, every cycle is offered (picking one fills the activity).
+   */
+  cycleGroups = computed(() => {
+    const act = this.activityId();
+    const current = this.form?.value.cropCycleId;
+    const list = this.cycleOptions().filter(c => !act || !c.activityId || c.activityId === act || c.id === current);
+    const groups = new Map<string, CycleOption[]>();
+    list.forEach(c => groups.set(c.cropName, [...(groups.get(c.cropName) ?? []), c]));
+    return [...groups.entries()].map(([crop, cycles]) => ({ crop, cycles }));
+  });
+  /** Partner contributions are farm financing — never tied to a cycle. */
+  cycleAllowed = computed(() => this.partyMode() !== 'shareholder');
 
   /** Which party list the selected item requires ('' = optional, any). */
   partyMode = computed<'shareholder' | 'worker' | 'any'>(() => {
@@ -75,7 +95,8 @@ export class EntryFormComponent implements OnInit {
     const e = this.entry;
     const src: Partial<JournalEntryInput> = e ? {
       transactionDate: e.transactionDate.slice(0, 10), type: e.type, itemId: e.itemId, activityId: e.activityId,
-      description: e.description, amount: e.amount, amountSar: e.amountSar, shareholderId: e.shareholderId, workerId: e.workerId,
+      description: e.description, amount: e.amount, amountSar: e.amountSar, cropCycleId: e.cropCycleId,
+      shareholderId: e.shareholderId, workerId: e.workerId,
       paymentMethodId: e.paymentMethodId, documentNumber: e.documentNumber, notes: e.notes,
     } : this.preset;
 
@@ -87,6 +108,7 @@ export class EntryFormComponent implements OnInit {
       description: src.description ?? '',
       amount: src.amount ?? null,
       amountSar: src.amountSar ?? null,
+      cropCycleId: src.cropCycleId ?? '',
       party: src.shareholderId ? `s:${src.shareholderId}` : src.workerId ? `w:${src.workerId}` : '',
       paymentMethodId: src.paymentMethodId ?? '',
       documentNumber: src.documentNumber ?? '',
@@ -94,6 +116,21 @@ export class EntryFormComponent implements OnInit {
     });
     this.type.set(this.form.value.type!);
     this.itemId.set(this.form.value.itemId!);
+    this.activityId.set(this.form.value.activityId ?? '');
+    this.api.getCycleOptions().subscribe({ next: c => this.cycleOptions.set(c), error: () => {} });
+
+    this.form.controls.activityId.valueChanges.subscribe(id => {
+      this.activityId.set(id ?? '');
+      // a cycle of another crop no longer fits the new activity
+      const cycle = this.cycleOptions().find(c => c.id === this.form.value.cropCycleId);
+      if (cycle?.activityId && cycle.activityId !== id) this.form.controls.cropCycleId.setValue('');
+    });
+    this.form.controls.cropCycleId.valueChanges.subscribe(id => {
+      // choosing a cycle selects its crop's activity
+      const cycle = this.cycleOptions().find(c => c.id === id);
+      if (cycle?.activityId && cycle.activityId !== this.form.value.activityId)
+        this.form.controls.activityId.setValue(cycle.activityId);
+    });
 
     this.form.controls.type.valueChanges.subscribe(t => {
       this.type.set(t!);
@@ -110,6 +147,7 @@ export class EntryFormComponent implements OnInit {
     const party = this.form.value.party ?? '';
     if (mode === 'shareholder' && !party.startsWith('s:')) this.form.controls.party.setValue('');
     if (mode === 'worker' && !party.startsWith('w:')) this.form.controls.party.setValue('');
+    if (mode === 'shareholder' && this.form.value.cropCycleId) this.form.controls.cropCycleId.setValue('');
 
     // Sensible default activity for system items (same as the Excel conventions)
     const acts = this.activities();
@@ -163,6 +201,7 @@ export class EntryFormComponent implements OnInit {
       description: v.description!.trim(),
       amount: Number(v.amount),
       amountSar: this.partyMode() === 'shareholder' ? Number(v.amountSar) : null,
+      cropCycleId: this.cycleAllowed() && v.cropCycleId ? v.cropCycleId : null,
       shareholderId: party.startsWith('s:') ? party.slice(2) : null,
       workerId: party.startsWith('w:') ? party.slice(2) : null,
       paymentMethodId: v.paymentMethodId || null,

@@ -79,9 +79,9 @@ const MAX_DIMENSION = 2200;
     .att-box.invalid { border-color:rgba(244,67,54,.6); background:rgba(244,67,54,.05); }
     .att-head { display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap; }
     .att-list { display:flex; flex-direction:column; gap:.5rem; margin-top:.75rem; }
-    .att-item { display:flex; align-items:center; gap:.7rem; padding:.45rem .55rem; border:1px solid var(--border-light); border-radius:10px; background:rgba(255,255,255,.03); }
+    .att-item { display:flex; align-items:center; gap:.7rem; padding:.45rem .55rem; border:1px solid var(--border-light); border-radius:10px; background:var(--overlay-1); }
     .att-item.err { border-color:rgba(244,67,54,.45); }
-    .att-thumb { width:46px; height:46px; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.06); font-size:1.4rem; flex-shrink:0; }
+    .att-thumb { width:46px; height:46px; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:var(--overlay-2); font-size:1.4rem; flex-shrink:0; }
     .att-thumb img { width:100%; height:100%; object-fit:cover; }
     .att-meta { flex:1; min-width:0; display:flex; flex-direction:column; gap:.25rem; }
     .att-name { font-size:.82rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:ltr; text-align:right; }

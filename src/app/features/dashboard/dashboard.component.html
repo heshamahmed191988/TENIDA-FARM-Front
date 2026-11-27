@@ -45,11 +45,11 @@
         </div>
       </a>
       <a class="kpi purple animate-slide" style="animation-delay:.24s" routerLink="/finance/shareholders">
-        <div class="kpi-icon">⚠️</div>
+        <div class="kpi-icon">👥</div>
         <div>
-          <div class="kpi-label">متأخرات الشركاء</div>
-          <div class="kpi-value" [class.amount-neg]="d.totalOverdueInstallments > 0">{{ d.totalOverdueInstallments | sar:'plain' }}<span class="kpi-unit">ر.س</span></div>
-          <div class="kpi-sub">{{ d.totalOverdueInstallments > 0 ? 'يحتاج متابعة' : 'لا توجد متأخرات' }}</div>
+          <div class="kpi-label">مساهمات الشركاء</div>
+          <div class="kpi-value">{{ d.shareholdersPaidSar | sar:'plain' }}<span class="kpi-unit">ر.س</span></div>
+          <div class="kpi-sub">المستلم {{ d.kpis.partnerContributions | egp:'compact' }} ج.م</div>
         </div>
       </a>
     </div>
@@ -97,17 +97,14 @@
               <div class="sh-progress-info">
                 <div class="d-flex justify-between align-center mb-1">
                   <span class="fw-bold text-sm">{{ sh.nameAr }}</span>
-                  <span class="text-sm" [class.text-success]="sh.balance >= 0" [class.text-danger]="sh.balance < 0">
-                    {{ sh.balance >= 0 ? '✓ ملتزم' : '⚠ متبقي ' + (-sh.balance | sar) }}
-                  </span>
+                  <span class="text-sm text-gold fw-800" title="الحصة من إجمالي المساهمات">{{ sh.sharePct | pct }}</span>
                 </div>
                 <div class="progress">
-                  <div class="progress-bar" [style.width.%]="sh.progressPct"
-                       [style.background]="sh.balance < 0 ? 'linear-gradient(90deg,#c62828,#e57373)' : ''"></div>
+                  <div class="progress-bar" [style.width.%]="sh.sharePct"></div>
                 </div>
                 <div class="d-flex justify-between mt-1">
-                  <span class="text-sm text-muted">{{ sh.totalPaid | sar:'plain' }} من {{ sh.totalRequired | sar }}</span>
-                  <span class="text-sm text-gold fw-800">{{ sh.progressPct | pct }}</span>
+                  <span class="text-sm text-muted">المسدد {{ sh.totalPaid | sar }}</span>
+                  <span class="text-sm text-muted">من إجمالي المساهمات</span>
                 </div>
               </div>
             </div>

@@ -8,6 +8,7 @@ import { FinanceStateService } from '../../../core/services/finance-state.servic
 import { FarmSettings, LOOKUP_KIND_LABEL, LookupBundle, LookupItem, LookupKind } from '../../../core/models/models';
 import { apiError } from '../../../core/utils/format';
 import { FORMAT_PIPES } from '../../../shared/components/pipes/formatting.pipe';
+import { BackupPanelComponent } from './backup-panel.component';
 
 interface ListDef { kind: LookupKind; key: keyof Pick<LookupBundle, 'incomeItems' | 'expenseItems' | 'activities' | 'paymentMethods'>; icon: string; hint: string; }
 
@@ -15,7 +16,7 @@ interface ListDef { kind: LookupKind; key: keyof Pick<LookupBundle, 'incomeItems
 @Component({
   selector: 'app-finance-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, ...FORMAT_PIPES],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, BackupPanelComponent, ...FORMAT_PIPES],
   templateUrl: './settings.component.html',
   styles: [`
     .lists { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:1.1rem; }
