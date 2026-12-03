@@ -63,7 +63,13 @@ export interface JournalEntry {
   notes?: string | null;
   createdAt: string;
   createdBy?: string | null;
+  /** Full name of createdBy (null for imported rows → «استيراد Excel»). */
+  createdByName?: string | null;
   updatedAt?: string | null;
+  /** Last real edit by a user (null = never edited). Unlike updatedAt, not changed by balance recalculation. */
+  editedBy?: string | null;
+  editedByName?: string | null;
+  editedAt?: string | null;
   attachmentCount: number;
   /** Partner contributions only: amount paid in Saudi riyals. */
   amountSar?: number | null;
@@ -430,7 +436,39 @@ export interface CropCycle {
   isCompleted: boolean; notes?: string | null; harvests: Harvest[];
   /** Journal movements linked to this cycle (EGP). */
   income: number; expense: number; net: number; movementsCount: number;
+  /** Number of field photos (filled on the crop page). */
+  photoCount?: number;
 }
+
+// ── Crop cycle photos (timeline: land preparation → harvest) ──────
+export type CropStage = 'LandPreparation' | 'Planting' | 'Growth' | 'Flowering' | 'Harvest' | 'Other';
+export const CROP_STAGES: CropStage[] = ['LandPreparation', 'Planting', 'Growth', 'Flowering', 'Harvest', 'Other'];
+export const CROP_STAGE_AR: Record<CropStage, string> = {
+  LandPreparation: 'تجهيز الأرض (التصليح)', Planting: 'الزراعة / الشتل', Growth: 'النمو والخدمة',
+  Flowering: 'التزهير والإثمار', Harvest: 'الحصاد', Other: 'أخرى',
+};
+export const CROP_STAGE_ICON: Record<CropStage, string> = {
+  LandPreparation: '🚜', Planting: '🌱', Growth: '🌿', Flowering: '🌼', Harvest: '🌾', Other: '📷',
+};
+/** `url` / `thumbUrl` are signed paths relative to the API base — usable directly in <img src>. */
+export interface CropPhoto {
+  id: string; cropCycleId: string; stage: CropStage; takenOn: string; caption?: string | null; fileName: string;
+  sizeBytes: number; width?: number | null; height?: number | null; url: string; thumbUrl: string;
+  createdAt: string; createdBy?: string | null;
+}
+export interface CropPhotoPage {
+  items: CropPhoto[]; total: number; totalBytes: number; byStage: { stage: CropStage; count: number }[];
+  skip: number; take: number;
+}
+export interface CropPhotoFilter { stage?: CropStage | null; from?: string | null; to?: string | null; }
+export interface CropPhotoUpdate { stage: CropStage; takenOn: string; caption?: string | null; }
+export interface CropPhotoStorageRow {
+  cropId: string; cropName: string; cycleId: string; cycleName: string; isCompleted: boolean;
+  count: number; bytes: number; firstTakenOn?: string | null; lastTakenOn?: string | null;
+}
+export interface CropPhotoStorage { count: number; bytes: number; cycles: CropPhotoStorageRow[]; }
+export interface CropPhotoDeleteResult { count: number; bytes: number; }
+
 export interface CropDetail {
   crop: CropSummary; cycles: CropCycle[]; byYear: ActivityYearRow[];
   /** Movements of the crop's activity not linked to any cycle. */

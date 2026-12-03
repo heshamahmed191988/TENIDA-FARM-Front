@@ -115,15 +115,15 @@
 
     <div class="loading-wrap" *ngIf="loading() && !result()"><div class="spinner"></div><p>جاري تحميل الحركات...</p></div>
 
-    <div class="table-wrap" *ngIf="result() as r" [style.opacity]="loading() ? .55 : 1">
-      <table class="tbl compact">
+    <div class="table-wrap j-table" *ngIf="result() as r" [style.opacity]="loading() ? .55 : 1">
+      <table class="tbl compact no-sticky">
         <thead>
           <tr>
             <th>م</th>
             <th class="cursor-pointer no-select" (click)="toggleSort()" title="تغيير الترتيب">
               التاريخ {{ sort() === 'desc' ? '▼' : '▲' }}
             </th>
-            <th>النوع</th>
+            <th class="col-type">النوع</th>
             <th>البند</th>
             <th>النشاط</th>
             <th>البيان</th>
@@ -132,6 +132,10 @@
             <th class="num">منصرف</th>
             <th class="num">الرصيد</th>
             <th title="مستندات الإثبات">📎</th>
+            <th class="audit-col">أضافها</th>
+            <th class="audit-col">تاريخ الإضافة</th>
+            <th class="audit-col">عدّلها</th>
+            <th class="audit-col">تاريخ التعديل</th>
             <th *ngIf="auth.canWriteFinance()"></th>
           </tr>
         </thead>
@@ -140,17 +144,17 @@
             <tr class="clickable" (click)="toggleRow(t.id)" [class.highlight-row]="expanded() === t.id">
               <td class="text-muted text-sm">{{ t.sequenceNo }}</td>
               <td class="text-sm" style="white-space:nowrap">{{ t.transactionDate | arDate:'short' }}</td>
-              <td><span class="badge" [class.badge-in]="t.type==='Income'" [class.badge-out]="t.type==='Expense'">{{ t.type==='Income' ? 'وارد' : 'منصرف' }}</span></td>
+              <td class="col-type"><span class="badge" [class.badge-in]="t.type==='Income'" [class.badge-out]="t.type==='Expense'">{{ t.type==='Income' ? 'وارد' : 'منصرف' }}</span></td>
               <td class="text-sm">{{ t.itemName }}</td>
               <td>
                 <span class="chip">{{ t.activityName }}</span>
                 <div class="cell-sub" *ngIf="t.cropCycleName" [title]="'الدورة: ' + t.cropCycleName + ' — ' + t.cropName">🔄 {{ t.cropCycleName }}</div>
               </td>
-              <td style="min-width:200px">
+              <td class="desc-cell">
                 <div class="fw-bold text-sm">{{ t.description }}</div>
                 <div class="cell-sub" *ngIf="t.documentNumber">مستند: {{ t.documentNumber }}</div>
               </td>
-              <td class="text-sm">{{ t.partyName || '—' }}</td>
+              <td class="text-sm party-cell">{{ t.partyName || '—' }}</td>
               <td class="num"><span class="amount-pos" *ngIf="t.income">{{ t.income | egp:'plain' }}</span></td>
               <td class="num"><span class="amount-neg" *ngIf="t.expense">{{ t.expense | egp:'plain' }}</span></td>
               <td class="num fw-800" [class.text-danger]="t.runningBalance < 0">{{ t.runningBalance | egp:'plain' }}</td>
@@ -158,6 +162,18 @@
                 <button *ngIf="t.attachmentCount" class="btn btn-ghost btn-sm" title="عرض المستندات" (click)="viewing.set(t)">📎 {{ t.attachmentCount | egp:'plain' }}</button>
                 <button *ngIf="!t.attachmentCount" class="badge badge-warning cursor-pointer" style="border:none;font-family:var(--font)"
                         title="لا يوجد مستند إثبات — اضغط للإضافة" (click)="viewing.set(t)">بدون مستند</button>
+              </td>
+              <td class="audit-col text-sm" [title]="t.createdBy || ''">{{ who(t.createdByName, t.createdBy) }}</td>
+              <td class="audit-col audit-date">
+                <ng-container *ngIf="stamp(t.createdAt) as s"><div>{{ s[0] }}</div><div class="cell-sub">{{ s[1] }}</div></ng-container>
+              </td>
+              <td class="audit-col text-sm" [title]="t.editedBy || ''">
+                <ng-container *ngIf="t.editedBy; else notEdited">{{ who(t.editedByName, t.editedBy) }}</ng-container>
+                <ng-template #notEdited><span class="text-muted">لم تُعدَّل</span></ng-template>
+              </td>
+              <td class="audit-col audit-date">
+                <ng-container *ngIf="stamp(t.editedAt) as s; else noEditDate"><div>{{ s[0] }}</div><div class="cell-sub">{{ s[1] }}</div></ng-container>
+                <ng-template #noEditDate><span class="text-muted">—</span></ng-template>
               </td>
               <td *ngIf="auth.canWriteFinance()" (click)="$event.stopPropagation()">
                 <div class="d-flex gap-1">
@@ -167,29 +183,73 @@
               </td>
             </tr>
             <tr *ngIf="expanded() === t.id" class="detail-row">
-              <td [attr.colspan]="auth.canWriteFinance() ? 12 : 11" style="background:var(--overlay-1)">
-                <div class="grid-4 text-sm" style="gap:.5rem 1.5rem">
-                  <div><span class="info-label">طريقة الدفع:</span> {{ t.paymentMethodName || 'غير محدد' }}</div>
-                  <div><span class="info-label">رقم المستند:</span> {{ t.documentNumber || '—' }}</div>
-                  <div><span class="info-label">أُضيفت بواسطة:</span> {{ t.createdBy || '—' }} • {{ t.createdAt | arDate }}</div>
-                  <div><span class="info-label">آخر تعديل:</span> {{ t.updatedAt ? (t.updatedAt | arDate) : '—' }}</div>
-                  <div><span class="info-label">الدورة:</span>
-                    <ng-container *ngIf="t.cropCycleName; else generalMove">{{ t.cropCycleName }} <span class="text-muted">— {{ t.cropName }}</span></ng-container>
+              <td [attr.colspan]="auth.canWriteFinance() ? 16 : 15">
+                <div class="j-detail">
+                  <div class="jd"><span class="l">طريقة الدفع</span><span>{{ t.paymentMethodName || 'غير محدد' }}</span></div>
+                  <div class="jd"><span class="l">رقم المستند</span><span>{{ t.documentNumber || '—' }}</span></div>
+                  <div class="jd"><span class="l">الدورة الزراعية</span>
+                    <span *ngIf="t.cropCycleName; else generalMove">{{ t.cropCycleName }} <span class="text-muted">— {{ t.cropName }}</span></span>
                     <ng-template #generalMove><span class="text-muted">عامة (غير مرتبطة بدورة)</span></ng-template>
                   </div>
-                  <div *ngIf="t.itemCode === 'PartnerContribution'"><span class="info-label">المسدد بالريال:</span>
-                    <b *ngIf="t.amountSar">{{ t.amountSar | sar }}</b><span *ngIf="t.amountSar" class="text-muted"> (سعر {{ t.amount / t.amountSar | rate:'plain' }})</span>
-                    <span *ngIf="!t.amountSar" class="badge badge-danger">غير محدد — عدّل الحركة</span></div>
-                  <div style="grid-column:1/-1" *ngIf="t.notes"><span class="info-label">ملاحظات:</span> {{ t.notes }}</div>
+                  <div class="jd" *ngIf="t.itemCode === 'PartnerContribution'"><span class="l">المسدد بالريال</span>
+                    <span>
+                      <b *ngIf="t.amountSar">{{ t.amountSar | sar }}</b><span *ngIf="t.amountSar" class="text-muted"> (سعر {{ t.amount / t.amountSar | rate:'plain' }})</span>
+                      <span *ngIf="!t.amountSar" class="badge badge-danger">غير محدد — عدّل الحركة</span>
+                    </span></div>
+                  <div class="jd wide" *ngIf="t.notes"><span class="l">ملاحظات</span><span>{{ t.notes }}</span></div>
                 </div>
               </td>
             </tr>
           </ng-container>
           <tr *ngIf="!r.items.length">
-            <td [attr.colspan]="12"><div class="empty-msg">لا توجد حركات مطابقة للتصفية الحالية</div></td>
+            <td [attr.colspan]="16"><div class="empty-msg">لا توجد حركات مطابقة للتصفية الحالية</div></td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Phones: one card per movement (same data and actions as the table) -->
+    <div class="j-cards" *ngIf="result() as r" [style.opacity]="loading() ? .55 : 1">
+      <div class="empty-msg" *ngIf="!r.items.length">لا توجد حركات مطابقة للتصفية الحالية</div>
+      <div class="j-card" *ngFor="let t of r.items; trackBy: trackById" [class.in]="t.type==='Income'" [class.out]="t.type==='Expense'">
+        <div class="j-top">
+          <span class="badge" [class.badge-in]="t.type==='Income'" [class.badge-out]="t.type==='Expense'">{{ t.type==='Income' ? 'وارد' : 'منصرف' }}</span>
+          <span class="j-date">{{ t.transactionDate | arDate }}</span>
+          <span class="j-seq">#{{ t.sequenceNo }}</span>
+          <span class="j-amount" [class.amount-pos]="t.type==='Income'" [class.amount-neg]="t.type==='Expense'">{{ t.amount | egp }}</span>
+        </div>
+        <div class="j-desc">{{ t.description }}</div>
+        <div class="j-tags">
+          <span class="chip">{{ t.itemName }}</span>
+          <span class="chip">{{ t.activityName }}</span>
+          <span class="chip" *ngIf="t.cropCycleName" [title]="t.cropName || ''">🔄 {{ t.cropCycleName }}</span>
+        </div>
+        <div class="j-grid">
+          <div><span class="l">الطرف</span><span>{{ t.partyName || '—' }}</span></div>
+          <div><span class="l">الرصيد بعد الحركة</span><b [class.text-danger]="t.runningBalance < 0">{{ t.runningBalance | egp }}</b></div>
+          <div *ngIf="t.documentNumber"><span class="l">رقم المستند</span><span>{{ t.documentNumber }}</span></div>
+          <div *ngIf="t.paymentMethodName"><span class="l">طريقة الدفع</span><span>{{ t.paymentMethodName }}</span></div>
+          <div *ngIf="t.itemCode === 'PartnerContribution' && t.amountSar"><span class="l">المسدد بالريال</span><b>{{ t.amountSar | sar }}</b></div>
+        </div>
+        <div class="j-notes" *ngIf="t.notes">📝 {{ t.notes }}</div>
+        <div class="j-audit">
+          <div><span class="l">أضافها</span> <b>{{ who(t.createdByName, t.createdBy) }}</b> <span class="t">{{ t.createdAt | arDate:'datetime' }}</span></div>
+          <div><span class="l">عدّلها</span>
+            <ng-container *ngIf="t.editedBy; else cardNotEdited"><b>{{ who(t.editedByName, t.editedBy) }}</b> <span class="t">{{ t.editedAt | arDate:'datetime' }}</span></ng-container>
+            <ng-template #cardNotEdited><span class="t">لم تُعدَّل</span></ng-template>
+          </div>
+        </div>
+        <div class="j-actions">
+          <button *ngIf="t.attachmentCount" class="btn btn-ghost btn-sm" (click)="viewing.set(t)">📎 المستندات ({{ t.attachmentCount | egp:'plain' }})</button>
+          <button *ngIf="!t.attachmentCount" class="badge badge-warning cursor-pointer" style="border:none;font-family:var(--font)"
+                  (click)="viewing.set(t)">بدون مستند — إضافة</button>
+          <span class="flex-1"></span>
+          <span class="j-btns" *ngIf="auth.canWriteFinance()">
+            <button class="btn btn-ghost btn-sm" (click)="openEdit(t)">✏️ تعديل</button>
+            <button class="btn btn-ghost btn-sm" (click)="askDelete(t)" *ngIf="auth.isAdminUser()">🗑️ حذف</button>
+          </span>
+        </div>
+      </div>
     </div>
 
     <!-- Pagination -->

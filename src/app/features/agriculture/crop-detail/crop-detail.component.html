@@ -63,7 +63,7 @@
       <h3>🟢 الدورات الجارية <span class="badge badge-success">{{ running().length }}</span></h3>
     </div>
     <div class="cycle-list mb-3">
-      <ng-container *ngFor="let c of running()">
+      <ng-container *ngFor="let c of running(); trackBy: trackCycle">
         <ng-container *ngTemplateOutlet="cycleCard; context: { $implicit: c }"></ng-container>
       </ng-container>
       <div class="empty-msg" *ngIf="!running().length">
@@ -84,7 +84,7 @@
       <div *ngFor="let g of finishedByYear()" class="year-group">
         <div class="year-title">موسم {{ yearLabel(g.year) }} <span class="cell-sub">— {{ g.cycles.length | egp:'plain' }} منتهية<ng-container *ngIf="runningInYear(g.year) as r"> + {{ r | egp:'plain' }} جارية (بالأعلى)</ng-container></span></div>
         <div class="cycle-list">
-          <ng-container *ngFor="let c of g.cycles">
+          <ng-container *ngFor="let c of g.cycles; trackBy: trackCycle">
             <ng-container *ngTemplateOutlet="cycleCard; context: { $implicit: c }"></ng-container>
           </ng-container>
         </div>
@@ -139,7 +139,7 @@
         </ng-container>
         <button class="btn btn-ghost btn-sm" *ngIf="c.isCompleted" (click)="reopen(c)" [title]="help.reopen.short">↺ إعادة فتح</button>
         <button class="btn btn-icon btn-sm" (click)="cycleDialog.set({ cycle: c })" title="تعديل بيانات الدورة">✏️</button>
-        <button class="btn btn-icon btn-sm" *ngIf="!c.harvests.length && !c.movementsCount" (click)="deleteCycle(c)" [title]="help.delete.short">🗑️</button>
+        <button class="btn btn-icon btn-sm" *ngIf="!c.harvests.length && !c.movementsCount && !c.photoCount" (click)="deleteCycle(c)" [title]="help.delete.short">🗑️</button>
       </div>
     </div>
 
@@ -191,6 +191,9 @@
       </table>
     </div>
     <ng-template #noHarvest><div class="text-sm text-muted">لم يُسجَّل حصاد بعد</div></ng-template>
+
+    <app-cycle-photos [cycle]="c" [canEdit]="canEdit()" [isAdmin]="isAdmin()"
+                      (countChange)="photoCountChanged(c.id, $event)"></app-cycle-photos>
   </div>
 </ng-template>
 

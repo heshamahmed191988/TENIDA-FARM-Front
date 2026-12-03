@@ -11,7 +11,8 @@ import {
   AssetsOverview, AssetDetail, AssetRow, AssetInput, Maintenance, MaintenanceInput, MaintenanceUpdateInput,
   LookupBundle, LookupItem, LookupInput, FarmSettings, FarmSettingsInput,
   BackupInfo, RestoreResult,
-  DashboardData, CropSummary, CropDetail, CropCycle, CropCycleInput, CropInput, CycleOption, Harvest, HarvestInput
+  DashboardData, CropSummary, CropDetail, CropCycle, CropCycleInput, CropInput, CycleOption, Harvest, HarvestInput,
+  CropPhoto, CropPhotoDeleteResult, CropPhotoFilter, CropPhotoPage, CropPhotoStorage, CropPhotoUpdate
 } from '../models/models';
 import { environment } from '../../../environments/environment';
 
@@ -160,6 +161,30 @@ export class ApiService {
     return this.post(`/crops/cycles/${cycleId}/complete${q}`);
   }
   reopenCycle(cycleId: string): Observable<CropCycle> { return this.post(`/crops/cycles/${cycleId}/reopen`); }
+  // ── Crop cycle photos ──
+  /** Absolute URL of a signed photo path returned by the API (for <img src>). */
+  photoSrc(path: string): string { return `${this.base}${path}`; }
+  getCyclePhotos(cycleId: string, f: CropPhotoFilter, skip = 0, take = 48): Observable<CropPhotoPage> {
+    return this.get(`/crops/cycles/${cycleId}/photos`, ApiService.params({ ...f, skip, take }));
+  }
+  uploadCyclePhoto(cycleId: string, form: FormData): Observable<HttpEvent<ApiResponse<CropPhoto>>> {
+    return this.http.post<ApiResponse<CropPhoto>>(`${this.base}/crops/cycles/${cycleId}/photos`, form, { reportProgress: true, observe: 'events' });
+  }
+  updateCropPhoto(id: string, input: CropPhotoUpdate): Observable<CropPhoto> { return this.put(`/crops/photos/${id}`, input); }
+  deleteCropPhotos(ids: string[]): Observable<CropPhotoDeleteResult> { return this.post('/crops/photos/delete', { ids }); }
+  /** Admin: delete every photo of the cycle matching the filter (after exporting it). */
+  purgeCyclePhotos(cycleId: string, f: CropPhotoFilter): Observable<CropPhotoDeleteResult> {
+    return this.http.delete<ApiResponse<CropPhotoDeleteResult>>(`${this.base}/crops/cycles/${cycleId}/photos`, { params: ApiService.params(f) })
+      .pipe(map(r => r.data));
+  }
+  /** ZIP of the cycle's photos (download progress events, then the blob). */
+  exportCyclePhotos(cycleId: string, f: CropPhotoFilter): Observable<HttpEvent<Blob>> {
+    return this.http.get(`${this.base}/crops/cycles/${cycleId}/photos/archive`,
+      { params: ApiService.params(f), responseType: 'blob', reportProgress: true, observe: 'events' });
+  }
+  getPhotoStorage(cropId?: string): Observable<CropPhotoStorage> {
+    return this.get('/crops/photos/storage', ApiService.params({ cropId }));
+  }
   addHarvest(cycleId: string, input: HarvestInput): Observable<Harvest> { return this.post(`/crops/cycles/${cycleId}/harvests`, input); }
   deleteHarvest(id: string): Observable<unknown> { return this.delete(`/crops/harvests/${id}`); }
 }

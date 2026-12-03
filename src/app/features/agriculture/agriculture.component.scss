@@ -47,7 +47,7 @@
 .crop-stat-val  { font-size: .95rem; font-weight: 700; }
 .crop-card-footer{ padding: .6rem 1rem; background: var(--overlay-1); font-size: .78rem; border-top: 1px solid var(--border-light); }
 .crop-actions {
-  padding: 1rem; display: flex; gap: .6rem; justify-content: flex-end; border-top: 1px solid var(--border-light);
+  padding: 1rem; display: flex; gap: .6rem; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--border-light);
 }
 
 /* Revenue chart */

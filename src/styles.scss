@@ -35,6 +35,7 @@
   --surface-popover: rgba(9,20,38,.95);                 /* tooltips, small floating buttons */
   --surface-footer: rgba(9,20,38,.6);
   --surface-sticky: #0f2a1f;                            /* sticky table headers (must be opaque) */
+  --surface-sticky-cell: #0b1a2d;                       /* sticky first column of wide tables on phones (opaque) */
   --scrim: rgba(0,0,0,.72);                             /* behind dialogs / mobile menu */
   --on-secondary: #0a1628;                              /* text on gold buttons */
   --logo-grad-end: #ffffff;
@@ -74,6 +75,7 @@ html[data-theme="light"] {
   --surface-popover: #ffffff;
   --surface-footer: rgba(255,255,255,.7);
   --surface-sticky: #e8f1ea;
+  --surface-sticky-cell: #ffffff;
   --scrim: rgba(15,30,20,.45);
   --on-secondary: #ffffff;
   --logo-grad-end: #2d8a4e;
@@ -316,3 +318,52 @@ html,body{max-width:100%}
 .filters .quick-ranges{grid-column:span 2}
 @media(max-width:600px){.filters .quick-ranges,.filters .search-box{grid-column:1/-1!important}}
 .filters-footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:.9rem;padding-top:.75rem;border-top:1px solid var(--border-light)}
+
+/* ═══════════ Responsive: phones · tablets · laptops (2026-12-03) ═══════════ */
+/* header button rows wrap instead of running off the screen */
+.section-hdr > div:not(:first-child), .section-hdr .d-flex { flex-wrap: wrap; }
+
+/* finance tab strip: fits laptop widths (scrolls only on smaller screens) */
+@media (max-width: 1440px) {
+  .tabs-nav a, .tabs-nav button { padding: .55rem .75rem; font-size: .82rem; gap: .35rem; }
+}
+@media (max-width: 1200px) {
+  .tabs-nav a, .tabs-nav button { padding: .5rem .55rem; font-size: .8rem; }
+}
+
+@media (max-width: 768px) {
+  .section-hdr { margin-bottom: 1rem; gap: .75rem; }
+  .section-hdr h2 { font-size: 1.15rem; }
+  .section-hdr p { font-size: .8rem; }
+  .card-header { padding: .85rem 1rem; flex-wrap: wrap; gap: .5rem; }
+  .card-body { padding: 1rem; }
+  table.tbl thead th { padding: .65rem .7rem; }
+  table.tbl tbody td, table.tbl tfoot td { padding: .6rem .7rem; font-size: .82rem; }
+  /* wide tables: the first column (name / month …) stays visible while the rest scrolls */
+  .table-wrap table.tbl:not(.no-sticky) thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 2; background: var(--surface-sticky); }
+  .table-wrap table.tbl:not(.no-sticky) tbody td:first-child,
+  .table-wrap table.tbl:not(.no-sticky) tfoot td:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface-sticky-cell);
+    box-shadow: inset 1px 0 0 var(--border-light); }
+  /* dialogs: almost full screen, buttons easy to tap */
+  .modal-overlay { padding: .5rem; }
+  .modal { max-height: 94vh; }
+  .modal-header { padding: 1rem; }
+  .modal-header h3 { font-size: 1rem; }
+  .modal-body { padding: 1rem; }
+  .modal-footer { padding: .85rem 1rem; flex-wrap: wrap; }
+  .modal-footer .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* summary cards: two per row on phones (one on very small screens) */
+@media (max-width: 600px) {
+  .kpi-grid, .grid-4:has(> .kpi), .grid-3:has(> .kpi) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .kpi { padding: .8rem; gap: .5rem; flex-direction: column; align-items: flex-start; }
+  .kpi > div { min-width: 0; max-width: 100%; }
+  .kpi-icon { width: 34px; height: 34px; font-size: 1rem; border-radius: 10px; }
+  .kpi-label { font-size: .72rem; }
+  .kpi .kpi-value { font-size: 1.02rem; overflow-wrap: anywhere; }
+  .kpi-sub { font-size: .68rem; }
+}
+@media (max-width: 340px) {
+  .kpi-grid, .grid-4:has(> .kpi), .grid-3:has(> .kpi) { grid-template-columns: 1fr; }
+}

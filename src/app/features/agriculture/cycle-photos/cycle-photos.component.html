@@ -1,0 +1,238 @@
+<div class="cp" [class.drag]="dragOver()" (dragover)="onDragOver($event)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+
+  <!-- Header -->
+  <div class="cp-head">
+    <button type="button" class="cp-toggle" (click)="toggle()" [attr.aria-expanded]="open()">
+      <span class="fw-bold">📷 صور الدورة</span>
+      <span class="badge badge-muted">{{ (loadedOnce() ? cycleCount() : (cycle.photoCount ?? 0)) | egp:'plain' }}</span>
+      <span class="cell-sub" *ngIf="open() && totalBytes()">{{ fmtBytes(totalBytes()) }}</span>
+      <span class="cp-caret">{{ open() ? '▲' : '▼' }}</span>
+    </button>
+    <div class="cp-actions" *ngIf="open()">
+      <ng-container *ngIf="canEdit">
+        <label class="btn btn-primary btn-sm cp-cam" title="التقاط صورة بالكاميرا">📸 تصوير
+          <input type="file" accept="image/*" capture="environment" multiple hidden #cam (change)="pick(cam)"></label>
+        <label class="btn btn-secondary btn-sm" title="اختيار صور من الجهاز">🖼️ إضافة صور
+          <input type="file" accept="image/*" multiple hidden #gal (change)="pick(gal)"></label>
+        <button type="button" class="btn btn-ghost btn-sm" *ngIf="cycleCount() && !selectMode()" (click)="selectMode.set(true)">☑ تحديد</button>
+      </ng-container>
+      <button type="button" class="btn btn-ghost btn-sm" *ngIf="cycleCount()" (click)="openCleanup()" title="تنزيل الصور في ملف ZIP ثم حذفها من الخادم">📦 تصدير / تنظيف</button>
+    </div>
+  </div>
+
+  <ng-container *ngIf="open()">
+
+    <!-- Upload progress -->
+    <div class="cp-queue" *ngIf="queue().length">
+      <div class="cp-queue-top">
+        <span class="text-sm fw-bold">
+          <ng-container *ngIf="uploading(); else qDone">⏫ جاري رفع الصور… {{ queueDone() | egp:'plain' }} / {{ queue().length | egp:'plain' }}</ng-container>
+          <ng-template #qDone>⚠️ فشل رفع {{ queueFailed() | egp:'plain' }} صورة</ng-template>
+        </span>
+        <span class="d-flex gap-1" *ngIf="!uploading()">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="retryFailed()">↻ إعادة المحاولة</button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="clearQueue()">إخفاء</button>
+        </span>
+      </div>
+      <div class="progress"><div class="progress-bar cp-bar" [style.width.%]="(queueDone() / queue().length) * 100"></div></div>
+      <div class="cp-queue-list">
+        <div *ngFor="let q of queue()" class="cp-q" [class.err]="q.status === 'error'">
+          <span class="cp-q-name">{{ q.file.name }}</span>
+          <span class="cell-sub" [ngSwitch]="q.status">
+            <ng-container *ngSwitchCase="'waiting'">في الانتظار</ng-container>
+            <ng-container *ngSwitchCase="'preparing'">تجهيز…</ng-container>
+            <ng-container *ngSwitchCase="'uploading'">{{ q.progress }}٪</ng-container>
+            <ng-container *ngSwitchCase="'done'">✔</ng-container>
+            <ng-container *ngSwitchCase="'error'">{{ q.error }}</ng-container>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage filter -->
+    <div class="cp-stages" *ngIf="cycleCount()">
+      <button type="button" class="cp-chip" [class.active]="stageFilter() === null" (click)="setStage(null)">
+        الكل <b>{{ cycleCount() | egp:'plain' }}</b></button>
+      <ng-container *ngFor="let s of stages">
+        <button type="button" class="cp-chip" *ngIf="stageCount(s)" [class.active]="stageFilter() === s" (click)="setStage(s)">
+          {{ stageIcon[s] }} {{ stageAr[s] }} <b>{{ stageCount(s) | egp:'plain' }}</b></button>
+      </ng-container>
+    </div>
+
+    <!-- Selection bar -->
+    <div class="cp-selbar" *ngIf="selectMode()">
+      <span class="text-sm fw-bold">{{ selected().size | egp:'plain' }} محددة</span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="selectAllLoaded()">تحديد المعروض ({{ items().length | egp:'plain' }})</button>
+      <span class="flex-1"></span>
+      <button type="button" class="btn btn-danger btn-sm" [disabled]="!selected().size" (click)="deleteSelected()">🗑️ حذف المحدد</button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="exitSelect()">إلغاء</button>
+    </div>
+
+    <!-- Timeline -->
+    <div class="cp-group" *ngFor="let g of groups()">
+      <div class="cp-group-title">
+        <span>{{ stageIcon[g.stage] }} {{ stageAr[g.stage] }}</span>
+        <span class="cell-sub">
+          {{ stageCount(g.stage) | egp:'plain' }} صورة •
+          {{ g.items[0].takenOn | arDate }}<ng-container *ngIf="g.items[g.items.length - 1].takenOn !== g.items[0].takenOn"> ← {{ g.items[g.items.length - 1].takenOn | arDate }}</ng-container>
+        </span>
+      </div>
+      <div class="cp-grid">
+        <button type="button" class="cp-tile" *ngFor="let p of g.items; trackBy: trackId" (click)="tileClick(p)"
+                [class.sel]="selected().has(p.id)" [attr.aria-label]="p.caption || p.fileName">
+          <img *ngIf="!broken().has(p.id); else brokenTpl" [src]="src(p.thumbUrl)" loading="lazy" decoding="async"
+               [attr.width]="p.width" [attr.height]="p.height" [alt]="p.caption || ''" (error)="onBroken(p.id)">
+          <ng-template #brokenTpl><span class="cp-broken">⚠️<small>الصورة غير متاحة</small></span></ng-template>
+          <span class="cp-date">{{ p.takenOn | arDate }}</span>
+          <span class="cp-cap" *ngIf="p.caption">{{ p.caption }}</span>
+          <span class="cp-check" *ngIf="selectMode()">{{ selected().has(p.id) ? '✔' : '' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div #sentinel class="cp-more">
+      <div class="spinner sm" *ngIf="loading()"></div>
+      <button type="button" class="btn btn-ghost btn-sm" *ngIf="!loading() && hasMore()" (click)="loadMore()">
+        عرض المزيد ({{ total() - items().length | egp:'plain' }})</button>
+    </div>
+
+    <div class="cp-empty" *ngIf="!loading() && loadedOnce() && !items().length">
+      <ng-container *ngIf="stageFilter(); else noneAtAll">لا توجد صور في هذه المرحلة.</ng-container>
+      <ng-template #noneAtAll>
+        لا توجد صور لهذه الدورة بعد.
+        <span *ngIf="canEdit"> صوّر الأرض من أول التجهيز (التصليح) حتى الحصاد — يمكنك أيضاً سحب الصور وإفلاتها هنا.</span>
+      </ng-template>
+    </div>
+  </ng-container>
+</div>
+
+<!-- ── Viewer ─────────────────────────────────────────────────── -->
+<div class="cp-viewer" *ngIf="current() as p" (click)="closeViewer()">
+  <div class="cp-v-top" (click)="$event.stopPropagation()">
+    <span class="fw-bold">{{ stageIcon[p.stage] }} {{ stageAr[p.stage] }} • {{ p.takenOn | arDate }}</span>
+    <span class="cp-v-count">{{ (viewIndex() ?? 0) + 1 | egp:'plain' }} / {{ total() | egp:'plain' }}</span>
+    <span class="flex-1"></span>
+    <a class="btn btn-ghost btn-sm" [href]="downloadUrl(p)" [attr.download]="p.fileName" title="تنزيل الصورة">⬇️</a>
+    <ng-container *ngIf="canEdit">
+      <button type="button" class="btn btn-ghost btn-sm" (click)="startEdit(p)" title="تعديل المرحلة / التاريخ / الوصف">✏️</button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="deleteOne(p)" title="حذف الصورة">🗑️</button>
+    </ng-container>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="closeViewer()" title="إغلاق">✕</button>
+  </div>
+
+  <div class="cp-v-stage" (touchstart)="touchStart($event)" (touchend)="touchEnd($event)">
+    <button type="button" class="cp-nav prev" *ngIf="(viewIndex() ?? 0) > 0" (click)="$event.stopPropagation(); step(-1)" aria-label="السابقة">›</button>
+    <img [src]="src(p.url)" [alt]="p.caption || ''" (click)="$event.stopPropagation()">
+    <button type="button" class="cp-nav next" *ngIf="(viewIndex() ?? 0) < total() - 1" (click)="$event.stopPropagation(); step(1)" aria-label="التالية">‹</button>
+  </div>
+
+  <div class="cp-v-info" (click)="$event.stopPropagation()">
+    <ng-container *ngIf="!editing(); else editTpl">
+      <div *ngIf="p.caption" class="fw-bold">{{ p.caption }}</div>
+      <div class="cell-sub">رُفعت {{ p.createdAt | arDate:'datetime' }}<ng-container *ngIf="p.createdBy"> • بواسطة {{ p.createdBy }}</ng-container> • {{ fmtBytes(p.sizeBytes) }}</div>
+    </ng-container>
+    <ng-template #editTpl>
+      <div class="cp-edit">
+        <select class="form-control" [(ngModel)]="editModel.stage">
+          <option *ngFor="let s of stages" [ngValue]="s">{{ stageIcon[s] }} {{ stageAr[s] }}</option>
+        </select>
+        <input type="date" class="form-control" [(ngModel)]="editModel.takenOn" [max]="today">
+        <input class="form-control" [(ngModel)]="editModel.caption" maxlength="300" placeholder="وصف الصورة (اختياري)">
+        <button type="button" class="btn btn-primary btn-sm" (click)="saveEdit(p)">حفظ</button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="editing.set(false)">إلغاء</button>
+      </div>
+    </ng-template>
+  </div>
+</div>
+
+<!-- ── Upload options ─────────────────────────────────────────── -->
+<div class="modal-overlay" *ngIf="pending() as files" (click)="cancelPending()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📷 إضافة {{ files.length | egp:'plain' }} صورة — {{ cycle.cycleName }}</h3>
+      <button type="button" class="close-btn" (click)="cancelPending()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="cp-previews">
+        <img *ngFor="let u of pendingPreviews()" [src]="u" alt="">
+        <span class="cp-more-n" *ngIf="files.length > pendingPreviews().length">+{{ files.length - pendingPreviews().length | egp:'plain' }}</span>
+      </div>
+      <div class="form-group">
+        <label>المرحلة</label>
+        <select class="form-control" [(ngModel)]="uploadStage">
+          <option ngValue="auto">🪄 تلقائي حسب تاريخ الصورة</option>
+          <option *ngFor="let s of stages" [ngValue]="s">{{ stageIcon[s] }} {{ stageAr[s] }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>وصف (اختياري — يُطبَّق على كل الصور)</label>
+        <input class="form-control" [(ngModel)]="uploadCaption" maxlength="300" placeholder="مثال: حرث وتسوية القطعة الشمالية">
+      </div>
+      <div class="cp-note">
+        ℹ️ تاريخ كل صورة يُقرأ من الكاميرا تلقائياً (ويمكن تعديله لاحقاً). الصور تُصغَّر قبل الرفع لتوفير الإنترنت والمساحة
+        <b>بدون فقد ملحوظ في الجودة</b>، ويُحذف منها موقع GPS.
+        <ng-container *ngIf="uploadStage === 'auto'"><br>«تلقائي»: قبل تاريخ الزراعة = تجهيز الأرض، أول أسبوعين = الزراعة، بعد أول حصاد = الحصاد، وغير ذلك = النمو.</ng-container>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" (click)="cancelPending()">إلغاء</button>
+      <button type="button" class="btn btn-primary" (click)="startUpload()">⏫ رفع {{ files.length | egp:'plain' }} صورة</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Export / clean-up ──────────────────────────────────────── -->
+<div class="modal-overlay" *ngIf="cleanup()" (click)="closeCleanup()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📦 تصدير الصور / تنظيف المساحة — {{ cycle.cycleName }}</h3>
+      <button type="button" class="close-btn" (click)="closeCleanup()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="cp-note mb-2">
+        ١) نزّل الصور في ملف <b>ZIP</b> (مجلد لكل مرحلة + فهرس Excel/CSV) واحفظه على الكمبيوتر أو Google Drive.<br>
+        ٢) بعد التأكد من الملف يمكن للمدير <b>حذفها من الخادم</b> لتوفير المساحة.
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label>المرحلة</label>
+          <select class="form-control" [(ngModel)]="cleanFilter.stage" (ngModelChange)="refreshMatch()">
+            <option [ngValue]="null">كل المراحل</option>
+            <option *ngFor="let s of stages" [ngValue]="s">{{ stageIcon[s] }} {{ stageAr[s] }}</option>
+          </select></div>
+        <div class="form-group"><label>من تاريخ</label>
+          <input type="date" class="form-control" [(ngModel)]="cleanFilter.from" (ngModelChange)="refreshMatch()"></div>
+        <div class="form-group"><label>إلى تاريخ</label>
+          <input type="date" class="form-control" [(ngModel)]="cleanFilter.to" (ngModelChange)="refreshMatch()"></div>
+      </div>
+
+      <div class="cp-match">
+        <ng-container *ngIf="cleanMatch() as m; else counting">
+          الصور المطابقة: <b>{{ m.count | egp:'plain' }}</b> صورة • الحجم <b>{{ fmtBytes(m.bytes) }}</b>
+        </ng-container>
+        <ng-template #counting><span class="cell-sub">جاري الحساب…</span></ng-template>
+      </div>
+
+      <div class="progress mb-2" *ngIf="exportProgress() !== null">
+        <div class="progress-bar cp-bar" [style.width.%]="exportProgress()"></div>
+      </div>
+
+      <ng-container *ngIf="exportedCurrent()">
+        <div class="cp-ok">✔ تم تنزيل الملف لهذه الصور.</div>
+        <label class="cp-confirm" *ngIf="isAdmin">
+          <input type="checkbox" [(ngModel)]="confirmSaved"> حفظت ملف ZIP وتأكدت أنه يفتح وفيه الصور
+        </label>
+      </ng-container>
+      <div class="cell-sub" *ngIf="!isAdmin">حذف الصور جماعياً من الخادم متاح للمدير فقط.</div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" (click)="closeCleanup()">إغلاق</button>
+      <button type="button" class="btn btn-secondary" (click)="exportZip()"
+              [disabled]="!cleanMatch()?.count || exportProgress() !== null || deleting()">
+        {{ exportProgress() !== null ? 'جاري التنزيل… ' + exportProgress() + '٪' : '⬇️ تنزيل ZIP' }}</button>
+      <button type="button" class="btn btn-danger" *ngIf="isAdmin" (click)="purge()"
+              [disabled]="!cleanMatch()?.count || !exportedCurrent() || !confirmSaved || deleting()"
+              title="متاح بعد تنزيل ملف ZIP لنفس الصور">
+        {{ deleting() ? 'جاري الحذف…' : '🗑️ حذف من الخادم' }}</button>
+    </div>
+  </div>
+</div>

@@ -12,6 +12,7 @@ import { CropDialogComponent } from '../shared/crop-dialog.component';
 import { CycleDialogComponent } from '../shared/cycle-dialog.component';
 import { HarvestDialogComponent } from '../shared/harvest-dialog.component';
 import { EndCycleDialogComponent } from '../shared/end-cycle-dialog.component';
+import { CyclePhotosComponent } from '../cycle-photos/cycle-photos.component';
 
 /**
  * Crop page (/agriculture/:id): every cycle of the crop — running ones first, then previous cycles grouped by
@@ -21,7 +22,7 @@ import { EndCycleDialogComponent } from '../shared/end-cycle-dialog.component';
   selector: 'app-crop-detail',
   standalone: true,
   imports: [CommonModule, RouterLink, ...FORMAT_PIPES,
-            CropDialogComponent, CycleDialogComponent, HarvestDialogComponent, EndCycleDialogComponent],
+            CropDialogComponent, CycleDialogComponent, HarvestDialogComponent, EndCycleDialogComponent, CyclePhotosComponent],
   templateUrl: './crop-detail.component.html',
   styleUrls: ['./crop-detail.component.scss'],
 })
@@ -51,6 +52,7 @@ export class CropDetailComponent implements OnInit {
   harvestValue = harvestValue;
   cycleDays = cycleDays;
   canEdit = computed(() => this.auth.hasRole('Admin', 'FieldSupervisor'));
+  isAdmin = computed(() => this.auth.hasRole('Admin'));
 
   running = computed(() => (this.detail()?.cycles ?? []).filter(c => !c.isCompleted)
     .sort((a, b) => a.plantingDate.localeCompare(b.plantingDate)));
@@ -116,6 +118,15 @@ export class CropDetailComponent implements OnInit {
       error: e => this.toastr.error(apiError(e, 'تعذر حذف الدورة'))
     });
   }
+
+  /** Keeps the cycle's photo count in sync after uploads / deletes (no page reload). */
+  photoCountChanged(cycleId: string, count: number) {
+    const d = this.detail();
+    if (!d) return;
+    this.detail.set({ ...d, cycles: d.cycles.map(c => (c.id === cycleId ? { ...c, photoCount: count } : c)) });
+  }
+
+  trackCycle = (_: number, c: CropCycle) => c.id;
 
   deleteHarvest(id: string) {
     if (!confirm('حذف سجل الحصاد؟')) return;
